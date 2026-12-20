@@ -47,9 +47,9 @@ jobs:
           curl -fsSL https://easylist-downloads.adblockplus.org/easylist.txt | gzip -9 > android/app/src/main/assets/shield/lists/easylist.txt.gz
           curl -fsSL https://easylist-downloads.adblockplus.org/easyprivacy.txt | gzip -9 > android/app/src/main/assets/shield/lists/easyprivacy.txt.gz
           curl -fsSL -o assets/fonts/Inter.ttf https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf
-          curl -fsSL -o assets/fonts/PlexArabic-Regular.ttf https://github.com/google/fonts/raw/main/ofl/ibmplexsansarabic/IBMPlexSansArabic-Regular.ttf
-          curl -fsSL -o assets/fonts/PlexArabic-SemiBold.ttf https://github.com/google/fonts/raw/main/ofl/ibmplexsansarabic/IBMPlexSansArabic-SemiBold.ttf
-          curl -fsSL -o assets/fonts/PlexArabic-Bold.ttf https://github.com/google/fonts/raw/main/ofl/ibmplexsansarabic/IBMPlexSansArabic-Bold.ttf
+          curl -fsSL -o assets/fonts/Tajawal-Regular.ttf https://github.com/google/fonts/raw/main/ofl/tajawal/Tajawal-Regular.ttf
+          curl -fsSL -o assets/fonts/Tajawal-Medium.ttf https://github.com/google/fonts/raw/main/ofl/tajawal/Tajawal-Medium.ttf
+          curl -fsSL -o assets/fonts/Tajawal-Bold.ttf https://github.com/google/fonts/raw/main/ofl/tajawal/Tajawal-Bold.ttf
           python3 -c "import base64,pathlib; [pathlib.Path('android/app/src/main/res', x.relative_to('ci/icons')).with_suffix('').write_bytes(base64.b64decode(x.read_text())) for x in pathlib.Path('ci/icons').rglob('*.png.b64')]"
           mkdir -p assets android/gradle/wrapper android/app/src/main/jniLibs/arm64-v8a
           base64 -d ci/binaries/wallpaper_default.jpg.b64 > assets/wallpaper_default.jpg

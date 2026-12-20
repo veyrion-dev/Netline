@@ -35,9 +35,9 @@ jobs:
         run: |
           mkdir -p assets/fonts
           curl -fsSL -o assets/fonts/Inter.ttf "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf"
-          curl -fsSL -o assets/fonts/PlexArabic-Regular.ttf https://github.com/google/fonts/raw/main/ofl/ibmplexsansarabic/IBMPlexSansArabic-Regular.ttf
-          curl -fsSL -o assets/fonts/PlexArabic-SemiBold.ttf https://github.com/google/fonts/raw/main/ofl/ibmplexsansarabic/IBMPlexSansArabic-SemiBold.ttf
-          curl -fsSL -o assets/fonts/PlexArabic-Bold.ttf https://github.com/google/fonts/raw/main/ofl/ibmplexsansarabic/IBMPlexSansArabic-Bold.ttf
+          curl -fsSL -o assets/fonts/Tajawal-Regular.ttf https://github.com/google/fonts/raw/main/ofl/tajawal/Tajawal-Regular.ttf
+          curl -fsSL -o assets/fonts/Tajawal-Medium.ttf https://github.com/google/fonts/raw/main/ofl/tajawal/Tajawal-Medium.ttf
+          curl -fsSL -o assets/fonts/Tajawal-Bold.ttf https://github.com/google/fonts/raw/main/ofl/tajawal/Tajawal-Bold.ttf
           base64 -d ci/binaries/wallpaper_default.jpg.b64 > assets/wallpaper_default.jpg
           echo "95429fdb4fe3cea609123aea60e9e147668f059f6c0f0ed90231553245e3aa36  assets/wallpaper_default.jpg" | shasum -a 256 -c -
       - name: Generate macOS scaffolding if not committed

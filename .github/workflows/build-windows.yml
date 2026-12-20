@@ -40,9 +40,9 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force assets/fonts | Out-Null
           curl.exe -fsSL -o assets/fonts/Inter.ttf "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf"
-          curl.exe -fsSL -o assets/fonts/PlexArabic-Regular.ttf https://github.com/google/fonts/raw/main/ofl/ibmplexsansarabic/IBMPlexSansArabic-Regular.ttf
-          curl.exe -fsSL -o assets/fonts/PlexArabic-SemiBold.ttf https://github.com/google/fonts/raw/main/ofl/ibmplexsansarabic/IBMPlexSansArabic-SemiBold.ttf
-          curl.exe -fsSL -o assets/fonts/PlexArabic-Bold.ttf https://github.com/google/fonts/raw/main/ofl/ibmplexsansarabic/IBMPlexSansArabic-Bold.ttf
+          curl.exe -fsSL -o assets/fonts/Tajawal-Regular.ttf https://github.com/google/fonts/raw/main/ofl/tajawal/Tajawal-Regular.ttf
+          curl.exe -fsSL -o assets/fonts/Tajawal-Medium.ttf https://github.com/google/fonts/raw/main/ofl/tajawal/Tajawal-Medium.ttf
+          curl.exe -fsSL -o assets/fonts/Tajawal-Bold.ttf https://github.com/google/fonts/raw/main/ofl/tajawal/Tajawal-Bold.ttf
           $b64 = Get-Content ci/binaries/wallpaper_default.jpg.b64 -Raw
           [IO.File]::WriteAllBytes("assets/wallpaper_default.jpg", [Convert]::FromBase64String($b64))
           $hash = (Get-FileHash assets/wallpaper_default.jpg -Algorithm SHA256).Hash.ToLower()
