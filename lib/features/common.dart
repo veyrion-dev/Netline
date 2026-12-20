@@ -359,7 +359,7 @@ Future<HttpResult> _httpOnce(
   }
 }
 
-/// Plain-text GET (RSS feeds, WebDAV download).
+/// Plain-text GET (WebDAV download).
 Future<HttpResult> httpText(
   String url, {
   Map<String, String>? headers,

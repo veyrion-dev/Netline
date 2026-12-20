@@ -615,8 +615,8 @@ class _NetlineDesktopAppState extends State<NetlineDesktopApp> {
               onSurface: Color(0xFF10222E),
             ),
       scaffoldBackgroundColor: _dark ? _navy : const Color(0xFFEAF2F5),
-      fontFamily: lang == 'ar' ? 'PlexArabic' : 'Inter',
-      fontFamilyFallback: const ['PlexArabic', 'Inter'],
+      fontFamily: lang == 'ar' ? 'Tajawal' : 'Inter',
+      fontFamilyFallback: const ['Tajawal', 'Inter'],
     );
     return MaterialApp(
       title: 'Netline',

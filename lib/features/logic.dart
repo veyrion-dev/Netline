@@ -1,7 +1,7 @@
 /// Pure, network-free logic for Netline features (agent C).
 /// OTP extraction, 429 backoff, simplified Adblock filter matching,
 /// sync-package encryption (PBKDF2-HMAC-SHA256 + AES-GCM via pointycastle),
-/// RSS/Atom parsing and small text helpers. Unit-tested in test/features_test.dart.
+/// Small text helpers. Unit-tested in test/features_test.dart.
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
@@ -264,15 +264,6 @@ String decryptSyncPackage(String envelope, String passphrase) {
   }
 }
 
-// ------------------------------------------------------------------ RSS ----
-class RssItem {
-  RssItem({required this.title, required this.link, this.date, this.summary});
-  final String title;
-  final String link;
-  final String? date;
-  final String? summary;
-}
-
 String decodeXmlEntities(String s) => s
     .replaceAll('&amp;', '&')
     .replaceAll('&lt;', '<')
@@ -283,50 +274,6 @@ String decodeXmlEntities(String s) => s
         (m) => String.fromCharCode(int.tryParse(m.group(1)!) ?? 32))
     .replaceAllMapped(RegExp(r'&#x([0-9a-fA-F]+);'),
         (m) => String.fromCharCode(int.tryParse(m.group(1)!, radix: 16) ?? 32));
-
-String _tagText(String block, String tag) {
-  final m = RegExp('<$tag(?:\\s[^>]*)?>(.*?)</$tag>',
-          dotAll: true, caseSensitive: false)
-      .firstMatch(block);
-  if (m == null) return '';
-  var v = m.group(1)!.trim();
-  final cdata = RegExp(r'<!\[CDATA\[(.*?)\]\]>', dotAll: true).firstMatch(v);
-  if (cdata != null) v = cdata.group(1)!.trim();
-  return decodeXmlEntities(v.replaceAll(RegExp(r'<[^>]+>'), '')).trim();
-}
-
-/// Parse RSS 2.0 `<item>` and Atom `<entry>` feeds without an XML package.
-List<RssItem> parseFeed(String xml) {
-  final items = <RssItem>[];
-  final blocks = RegExp(r'<(item|entry)(?:\s[^>]*)?>(.*?)</\1>',
-          dotAll: true, caseSensitive: false)
-      .allMatches(xml);
-  for (final b in blocks) {
-    final block = b.group(2)!;
-    var link = _tagText(block, 'link');
-    if (link.isEmpty) {
-      // Atom: <link href="…"/>
-      final m = RegExp(r'<link[^>]*href="([^"]+)"', caseSensitive: false)
-          .firstMatch(block);
-      link = m?.group(1) ?? '';
-    }
-    final title = _tagText(block, 'title');
-    if (title.isEmpty && link.isEmpty) continue;
-    items.add(RssItem(
-      title: title.isEmpty ? link : title,
-      link: link,
-      date: _tagText(block, 'pubDate').isNotEmpty
-          ? _tagText(block, 'pubDate')
-          : (_tagText(block, 'updated').isNotEmpty
-              ? _tagText(block, 'updated')
-              : _tagText(block, 'published')),
-      summary: _tagText(block, 'description').isNotEmpty
-          ? _tagText(block, 'description')
-          : _tagText(block, 'summary'),
-    ));
-  }
-  return items;
-}
 
 // -------------------------------------------------------------- text misc --
 /// Strip HTML to readable plain text (mail bodies, page text cleanup).

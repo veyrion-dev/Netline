@@ -31,7 +31,6 @@ const _tabInboxName = 'netline-tab-inbox.txt';
 /// Anything else in a package is ignored, so a crafted package cannot
 /// overwrite encrypted secrets (ai_key_*, webdav_pass, …) with plaintext.
 const _syncableFeatureKeys = {
-  'rss_feeds',
   'containers',
   'userscripts',
   'playlist',

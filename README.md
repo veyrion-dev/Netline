@@ -19,7 +19,7 @@
 ## What Netline is
 
 Netline is a personal Android browser that takes Brave's feature set as its model —
-automatic shields, per-site protection controls, private search, reader mode, news,
+automatic shields, per-site protection controls, private search, reader mode,
 playlist, sync, an AI assistant — and rebuilds it on a completely different engine.
 
 **Why GeckoView and not Chromium?** Android's built-in WebView and every Chromium-based
@@ -69,29 +69,28 @@ Around that core:
 2. **Reader mode + on-device page translation** — clean article view and Firefox
    Translations (Bergamot) page translation; language models download once, then
    translation works offline on the device.
-3. **News / RSS home** — a feed section on the home screen; add your own feeds.
-4. **Offline media playlist** — save media for offline playback with background video,
+3. **Offline media playlist** — save media for offline playback with background video,
    picture-in-picture, and notification / lock-screen controls as far as Android allows.
-5. **AI assistant** — summarize a page or ask questions about it. An optional keyless
+4. **AI assistant** — summarize a page or ask questions about it. An optional keyless
    Pollinations Classic mode is available with clear rate-limit disclosure, plus free API
    keys **you** enter yourself (Groq, Gemini, OpenRouter, Cloudflare Workers AI,
    SambaNova) with automatic failover when a provider's quota is exhausted. Keys are
    encrypted on-device and sent only to their own provider.
-6. **Encrypted sync** — end-to-end encrypted export/import, guided setup for **your own**
+5. **Encrypted sync** — end-to-end encrypted export/import, guided setup for **your own**
    WebDAV endpoint, and encrypted send/receive-tab payloads (pairing code, QR/copy, or a
    WebDAV inbox file). There is no Netline account or sync server.
-7. **Encrypted password manager** — AES-GCM with an Android Keystore key, biometric
+6. **Encrypted password manager** — AES-GCM with an Android Keystore key, biometric
    unlock, in-browser autofill, and a system-wide Android AutofillService whose datasets
    require biometric/device-credential authentication before values are released.
-8. **Containers / profiles** — separate browsing identities isolated by Gecko context.
-9. **Per-site shred** — manual or automatic-on-tab-close data wiping (see Shield above).
-10. **Encrypted DNS + WebRTC protection** — DoH resolver choice and leak prevention.
-11. **Strict fingerprint resistance** — optional maximum-hardening mode.
-12. **Advanced download manager** — pause, resume, live speed and progress.
-13. **Tab groups, tab search, recently closed tabs.**
-14. **Forced dark mode for websites** and **per-site desktop mode**.
-15. **Userscripts, custom CSS, and an element zapper** to remove page elements by tapping.
-16. **Home privacy statistics** — blocked count, estimated data saved, estimated time saved.
+7. **Containers / profiles** — separate browsing identities isolated by Gecko context.
+8. **Per-site shred** — manual or automatic-on-tab-close data wiping (see Shield above).
+9. **Encrypted DNS + WebRTC protection** — DoH resolver choice and leak prevention.
+10. **Strict fingerprint resistance** — optional maximum-hardening mode.
+11. **Advanced download manager** — pause, resume, live speed and progress.
+12. **Tab groups, tab search, recently closed tabs.**
+13. **Forced dark mode for websites** and **per-site desktop mode**.
+14. **Userscripts, custom CSS, and an element zapper** to remove page elements by tapping.
+15. **Home privacy statistics** — blocked count, estimated data saved, estimated time saved.
 
 Plus the everyday browser core: tabs with truly isolated private mode, bookmarks, history,
 pinned sites, a switchable private default search engine, set-as-default-browser support,
@@ -293,7 +292,7 @@ flutter build apk --release   # produces the arm64-v8a APK
 Some binary dependencies are not stored in git. The GitHub Actions workflow
 (`.github/workflows/build-apk.yml`) fetches them **pinned and hash-verified** before
 building: the AndroidLibXrayLite AAR (SHA-256 checked), EasyList/EasyPrivacy, and the
-Inter / IBM Plex Sans Arabic fonts; launcher icons, the default wallpaper, the Gradle
+Inter / Tajawal fonts; launcher icons, the default wallpaper, the Gradle
 wrapper jar, and `libapkpatch.so` travel as base64 under `ci/` and are decoded and
 hash-verified by the workflow. Locally, those files are expected in place
 (`android/app/libs/libv2ray.aar`, `android/app/src/main/assets/shield/lists/*.gz`,
@@ -341,7 +340,7 @@ repository secrets exist; tag builds (`v*`) with signing publish a GitHub Releas
 - **Pollinations Classic** keyless AI is an optional third-party service with its own
   terms and rate limits; Netline sends page/question text only when you use it.
 - **Temp mail** is provided by [mail.tm](https://mail.tm); please respect their terms.
-- Fonts: Inter and IBM Plex Sans Arabic, under the SIL Open Font License.
+- Fonts: Inter and Tajawal, under the SIL Open Font License.
 
 ---
 
@@ -353,7 +352,7 @@ repository secrets exist; tag builds (`v*`) with signing publish a GitHub Releas
 لوحدها + إخفاء تجميلي للبنرات)، ولوحة درع لكل موقع فيها عدّاد المحجوب والوضع العدواني
 والتحكم في الكوكيز والسكربتات لكل موقع.
 
-فيه الـ16 ميزة كلهم: إضافات فايرفوكس حقيقية، وضع قراءة وترجمة، أخبار RSS، قائمة تشغيل
+فيه الميزات كلها: إضافات فايرفوكس حقيقية، وضع قراءة وترجمة، قائمة تشغيل
 أوفلاين، مساعد AI بمفاتيحك المجانية المشفّرة على جهازك، مزامنة مشفّرة على WebDAV بتاعك،
 مدير كلمات مرور مشفّر ببصمة، حاويات منفصلة، مسح بيانات كل موقع، DNS مشفّر وحماية WebRTC،
 مقاومة بصمة صارمة، مدير تنزيلات متقدم، مجموعات تبويبات وبحث فيها، وضع ليلي قسري ووضع

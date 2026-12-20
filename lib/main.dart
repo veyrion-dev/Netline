@@ -41,7 +41,16 @@ class NetlineApp extends StatelessWidget {
             textDirection: state.rtl ? TextDirection.rtl : TextDirection.ltr,
             child: GlassBlurScope(
               enabled: state.glassBlur,
-              child: child ?? const SizedBox.shrink(),
+              // Material ancestor for every route: without it Flutter paints
+              // its debug text style (yellow double underline, red titles)
+              // on screens that build no Scaffold of their own.
+              child: Material(
+                type: MaterialType.transparency,
+                child: DefaultTextStyle.merge(
+                  style: const TextStyle(decoration: TextDecoration.none),
+                  child: child ?? const SizedBox.shrink(),
+                ),
+              ),
             ),
           ),
           home: NetlineShell(state: state),

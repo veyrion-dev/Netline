@@ -8,7 +8,6 @@ export 'logic.dart';
 export 'mail_screen.dart';
 export 'passwords_screen.dart';
 export 'playlist_screen.dart';
-export 'rss_screen.dart';
 export 'stats_card.dart';
 export 'sync_screen.dart';
 export 'userscripts_screen.dart';

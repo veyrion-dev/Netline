@@ -169,8 +169,16 @@ class BrowserState extends ChangeNotifier with WidgetsBindingObserver {
   Map<String, Map<String, bool>> siteRules = {};
 
   String searchEngine = 'brave'; // brave | duckduckgo
-  String? homeWallpaperPath; // null = original Netline wallpaper
-  bool glassBlur = true;
+  String? homeWallpaperPath; // device image; null = built-in wallpaper
+  String wallpaperMode = 'fixed'; // fixed | autoLaunch | daily
+  int wallpaperIndex = 0; // built-in palette 0..5
+  static const int wallpaperCount = 6;
+
+  int get effectiveWallpaperIndex => wallpaperMode == 'daily'
+      ? DateTime.now().difference(DateTime(DateTime.now().year)).inDays %
+            wallpaperCount
+      : wallpaperIndex % wallpaperCount;
+  bool glassBlur = false;
   String themeSetting = 'system'; // system | light | dark
   Map<String, bool> privacy = {
     'doh': true,
@@ -257,7 +265,12 @@ class BrowserState extends ChangeNotifier with WidgetsBindingObserver {
     lang = _resolveLang(langSetting);
     searchEngine = store.getString('searchEngine') ?? 'brave';
     homeWallpaperPath = store.getString('homeWallpaper');
-    glassBlur = store.getBool('glassBlur') ?? true;
+    wallpaperMode = store.getString('wallpaperMode') ?? 'fixed';
+    wallpaperIndex = store.getInt('wallpaperIndex') ?? 0;
+    if (wallpaperMode == 'autoLaunch') {
+      wallpaperIndex = (wallpaperIndex + 1) % wallpaperCount;
+    }
+    glassBlur = store.getBool('glassBlur') ?? false;
     themeSetting = store.getString('themeSetting') ?? 'system';
     final priv = store.getJson('privacy');
     if (priv is Map) {
@@ -324,14 +337,7 @@ class BrowserState extends ChangeNotifier with WidgetsBindingObserver {
     bookmarks = _decodeList(store.getJson('bookmarks'), Bookmark.fromJson);
     history = _decodeList(store.getJson('history'), HistoryEntry.fromJson);
     pinned = _decodeList(store.getJson('pinned'), PinnedSite.fromJson);
-    if (pinned.isEmpty && store.getJson('pinned') == null) {
-      pinned = [
-        PinnedSite(title: 'Brave Search', url: 'https://search.brave.com'),
-        PinnedSite(title: 'Wikipedia', url: 'https://www.wikipedia.org'),
-        PinnedSite(title: 'YouTube', url: 'https://www.youtube.com'),
-        PinnedSite(title: 'GitHub', url: 'https://github.com'),
-      ];
-    }
+    // No default pinned sites: home starts empty, user pins via +.
     recentlyClosed = _decodeList(
       store.getJson('recentlyClosed'),
       TabInfo.fromJson,
@@ -433,6 +439,8 @@ class BrowserState extends ChangeNotifier with WidgetsBindingObserver {
       else
         store.remove('homeWallpaper'),
       store.setBool('glassBlur', glassBlur),
+      store.setString('wallpaperMode', wallpaperMode),
+      store.setInt('wallpaperIndex', wallpaperIndex),
       store.setString('themeSetting', themeSetting),
       store.setJson('privacy', privacy),
       store.setBool('verticalTabs', verticalTabs),
@@ -495,6 +503,14 @@ class BrowserState extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> setHomeWallpaper(String? path) async {
     homeWallpaperPath = path;
+    notifyListeners();
+    await saveAll();
+  }
+
+  Future<void> setWallpaperChoice(String mode, int index) async {
+    wallpaperMode = mode;
+    wallpaperIndex = index % wallpaperCount;
+    homeWallpaperPath = null;
     notifyListeners();
     await saveAll();
   }
@@ -822,6 +838,30 @@ class BrowserState extends ChangeNotifier with WidgetsBindingObserver {
       activeTabId = blank.id;
     } else if (activeTabId == id) {
       activeTabId = tabs[idx.clamp(0, tabs.length - 1)].id;
+      unawaited(activateTab(activeTabId));
+    }
+    notifyListeners();
+    _saveSoon();
+  }
+
+  /// Close every normal tab; private tabs stay open (stated in the UI).
+  void closeAllNormalTabs() {
+    final closing = tabs.where((e) => !e.private).toList();
+    if (closing.isEmpty) return;
+    for (final tab in closing) {
+      if (tab.url.isNotEmpty) recentlyClosed.insert(0, tab);
+      _engineTabs.remove(tab.id);
+      unawaited(engine.closeTab(tab.id).catchError((_) {}));
+    }
+    recentlyClosed = recentlyClosed.take(20).toList();
+    tabs = tabs.where((e) => e.private).toList();
+    splitTabId = null;
+    if (tabs.isEmpty) {
+      final blank = TabInfo(id: _newId());
+      tabs = [blank];
+      activeTabId = blank.id;
+    } else if (!tabs.any((e) => e.id == activeTabId)) {
+      activeTabId = tabs.first.id;
       unawaited(activateTab(activeTabId));
     }
     notifyListeners();

@@ -127,36 +127,6 @@ void main() {
     });
   });
 
-  group('RSS/Atom parsing', () {
-    test('RSS 2.0 with CDATA and entities', () {
-      const xml = '''<?xml version="1.0"?><rss><channel>
-        <item><title><![CDATA[Hello &amp; welcome]]></title>
-        <link>https://example.com/1</link>
-        <pubDate>Sun, 20 Dec 2026</pubDate>
-        <description>First &lt;post&gt;</description></item>
-        <item><title>Second</title><link>https://example.com/2</link></item>
-        </channel></rss>''';
-      final items = parseFeed(xml);
-      expect(items.length, 2);
-      expect(items.first.title, 'Hello & welcome');
-      expect(items.first.link, 'https://example.com/1');
-      expect(items.first.summary, 'First <post>');
-    });
-    test('Atom entries with href links', () {
-      const xml = '''<feed xmlns="http://www.w3.org/2005/Atom">
-        <entry><title>Atom post</title>
-        <link href="https://example.com/a"/>
-        <updated>2026-12-20T00:00:00Z</updated>
-        <summary>Sum</summary></entry></feed>''';
-      final items = parseFeed(xml);
-      expect(items.length, 1);
-      expect(items.first.link, 'https://example.com/a');
-      expect(items.first.title, 'Atom post');
-    });
-    test('invalid feed -> empty', () {
-      expect(parseFeed('<html><body>nope</body></html>'), isEmpty);
-    });
-  });
 
   group('text helpers', () {
     test('htmlToText strips tags/scripts', () {

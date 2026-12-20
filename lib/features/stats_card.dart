@@ -23,7 +23,6 @@ class StatsCard extends StatefulWidget {
 class _StatsCardState extends State<StatsCard> {
   BrowserState get state => widget.state;
   bool _hidden = false;
-  bool _loaded = false;
 
   @override
   void initState() {
@@ -32,7 +31,6 @@ class _StatsCardState extends State<StatsCard> {
       if (mounted) {
         setState(() {
           _hidden = v == '1';
-          _loaded = true;
         });
       }
     });
@@ -45,7 +43,7 @@ class _StatsCardState extends State<StatsCard> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_loaded) return const SizedBox.shrink();
+    // Visible from first frame; persisted hide state applies when loaded.
     return Directionality(
       textDirection: state.rtl ? TextDirection.rtl : TextDirection.ltr,
       child: AnimatedBuilder(
@@ -85,7 +83,7 @@ class _StatsCardState extends State<StatsCard> {
             decoration: BoxDecoration(
               // Translucent over the home wallpaper (no-blur safe fallback:
               // plain alpha surface, readable with or without glass blur).
-              color: Colors.black.withValues(alpha: 0.38),
+              color: Colors.black.withValues(alpha: 0.55),
               borderRadius: BorderRadius.circular(20),
               border:
                   Border.all(color: Colors.white.withValues(alpha: 0.22)),
@@ -173,7 +171,7 @@ class _StatsCardState extends State<StatsCard> {
         children: [
           Text(value,
               style: TextStyle(
-                  color: color, fontSize: 30, fontWeight: FontWeight.bold)),
+                  color: color, fontSize: 34, fontWeight: FontWeight.bold)),
           const SizedBox(height: 2),
           Text(label,
               style: const TextStyle(color: Colors.white, fontSize: 12.5)),

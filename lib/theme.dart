@@ -36,7 +36,7 @@ class NLColors {
       isDark(c) ? const Color(0xFF1C1C1E) : Colors.white;
   static Color label(BuildContext c) => isDark(c) ? Colors.white : Colors.black;
   static Color secondaryLabel(BuildContext c) =>
-      isDark(c) ? const Color(0xFF98989F) : const Color(0xFF6C6C70);
+      isDark(c) ? const Color(0xFFB9B9C0) : const Color(0xFF6C6C70);
   static Color separator(BuildContext c) =>
       isDark(c) ? const Color(0xFF38383A) : const Color(0xFFD1D1D6);
   static Color fieldFill(BuildContext c) =>
@@ -56,13 +56,13 @@ class NLColors {
 
   static ThemeData build(Brightness brightness, String lang) {
     final dark = brightness == Brightness.dark;
-    final font = lang == 'ar' ? 'PlexArabic' : 'Inter';
+    final font = lang == 'ar' ? 'Tajawal' : 'Inter';
     final accent = dark ? blueDark : blueLight;
     final base = ThemeData(
       brightness: brightness,
       useMaterial3: true,
       fontFamily: font,
-      fontFamilyFallback: const ['PlexArabic', 'Inter'],
+      fontFamilyFallback: const ['Tajawal', 'Inter'],
       scaffoldBackgroundColor: dark ? Colors.black : const Color(0xFFF2F2F7),
       colorScheme:
           ColorScheme.fromSeed(
@@ -79,9 +79,10 @@ class NLColors {
     return base.copyWith(
       textTheme: base.textTheme.apply(
         fontFamily: font,
-        fontFamilyFallback: const ['PlexArabic', 'Inter'],
+        fontFamilyFallback: const ['Tajawal', 'Inter'],
         bodyColor: dark ? Colors.white : Colors.black,
         displayColor: dark ? Colors.white : Colors.black,
+        decoration: TextDecoration.none,
       ),
       iconTheme: IconThemeData(color: dark ? Colors.white : Colors.black),
     );
@@ -97,7 +98,7 @@ class NLSpring {
   /// Slight overshoot for indicator / pop motions.
   static const Curve pop = Cubic(0.34, 1.45, 0.64, 1);
   static const Duration fast = Duration(milliseconds: 280);
-  static const Duration normal = Duration(milliseconds: 420);
+  static const Duration normal = Duration(milliseconds: 300);
 }
 
 /// Whether glass blur is enabled (settings toggle `state.glassBlur`).
@@ -191,6 +192,7 @@ class GlassSurface extends StatelessWidget {
     this.radius = 20,
     this.padding,
     this.tintAlpha,
+    this.frosted = false,
   });
 
   final Widget child;
@@ -198,12 +200,16 @@ class GlassSurface extends StatelessWidget {
   final EdgeInsetsGeometry? padding;
   final double? tintAlpha;
 
+  /// Backdrop blur is expensive on mid-range GPUs; only floating chrome
+  /// (bottom bar, sheets) opts in. List cards use a near-opaque surface.
+  final bool frosted;
+
   @override
   Widget build(BuildContext context) {
     final dark = NLColors.isDark(context);
-    final blur = GlassBlurScope.of(context);
+    final blur = frosted && GlassBlurScope.of(context);
     final tint = (dark ? const Color(0xFF1C1C1E) : Colors.white).withValues(
-      alpha: tintAlpha ?? (blur ? (dark ? 0.55 : 0.68) : 0.96),
+      alpha: tintAlpha ?? (blur ? (dark ? 0.55 : 0.68) : (dark ? 0.92 : 0.97)),
     );
     final content = Container(
       padding: padding,
@@ -224,19 +230,16 @@ class GlassSurface extends StatelessWidget {
       ),
       child: child,
     );
-    if (!blur) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(radius),
-        child: content,
-      );
-    }
-    return ClipRRect(
+    final clipped = ClipRRect(
       borderRadius: BorderRadius.circular(radius),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-        child: content,
-      ),
+      child: blur
+          ? BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+              child: content,
+            )
+          : content,
     );
+    return RepaintBoundary(child: clipped);
   }
 }
 
@@ -273,6 +276,7 @@ class GlassBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GlassSurface(
+    frosted: true,
     radius: 28,
     padding: padding ?? const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
     child: child,
@@ -442,6 +446,7 @@ Future<T?> showGlassSheet<T>(BuildContext context, WidgetBuilder builder) {
         bottom: MediaQuery.viewInsetsOf(context).bottom + 12,
       ),
       child: GlassSurface(
+        frosted: true,
         radius: 24,
         tintAlpha: GlassBlurScope.of(context) ? 0.82 : 0.98,
         child: SafeArea(
@@ -484,7 +489,12 @@ class SectionTitle extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: NLColors.accent(context),
+              decoration: TextDecoration.none,
+            ),
           ),
         ),
         ?trailing,

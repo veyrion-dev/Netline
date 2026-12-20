@@ -13,7 +13,6 @@ import 'features/downloads_screen.dart';
 import 'features/mail_screen.dart';
 import 'features/passwords_screen.dart';
 import 'features/playlist_screen.dart';
-import 'features/rss_screen.dart';
 import 'features/stats_card.dart';
 import 'features/sync_screen.dart';
 import 'features/v11_logic.dart';
@@ -466,7 +465,7 @@ Widget _favicon(
 // --------------------------------------------------------------------- Home
 /// Brave-natural home with Netline identity: full wallpaper, wide top
 /// search/address bar (Netline shield + search-engine badge), translucent
-/// privacy-stats card, pinned sites, shortcuts, RSS. Light glass only.
+/// privacy-stats card, pinned sites, shortcuts. Light glass only.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, required this.state});
   final BrowserState state;
@@ -503,8 +502,6 @@ class HomeScreen extends StatelessWidget {
                 StaggerIn(index: 2, child: _pinnedGrid(context)),
                 _homeSectionTitle(context, state.t('shortcuts')),
                 StaggerIn(index: 3, child: _shortcuts(context)),
-                const SizedBox(height: 8),
-                RssHomeSection(state: state),
               ],
             ),
           ),
@@ -550,7 +547,8 @@ class HomeScreen extends StatelessWidget {
           Image.file(
             File(path),
             fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => const _NetlineWallpaper(),
+            errorBuilder: (_, _, _) =>
+                _NetlineWallpaper(index: state.effectiveWallpaperIndex),
           ),
           const DecoratedBox(
             decoration: BoxDecoration(
@@ -564,7 +562,7 @@ class HomeScreen extends StatelessWidget {
         ],
       );
     }
-    return const _NetlineWallpaper();
+    return _NetlineWallpaper(index: state.effectiveWallpaperIndex);
   }
 
   /// Wide top search/address bar: Netline shield, engine badge, hint text.
@@ -714,10 +712,10 @@ class HomeScreen extends StatelessWidget {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 4,
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 12,
-        childAspectRatio: 0.82,
+        crossAxisCount: 5,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        childAspectRatio: 0.95,
       ),
       itemCount: state.pinned.length,
       itemBuilder: (context, i) {
@@ -768,17 +766,20 @@ class HomeScreen extends StatelessWidget {
             ),
           ),
           child: GlassCard(
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.all(6),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 _favicon(context, p.url, p.title),
-                const SizedBox(height: 8),
-                Text(
-                  p.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13),
+                const SizedBox(height: 6),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    p.title,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: const TextStyle(fontSize: 12),
+                  ),
                 ),
               ],
             ),
@@ -832,7 +833,7 @@ class HomeScreen extends StatelessWidget {
           ),
         ];
     return SizedBox(
-      height: 92,
+      height: 80,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         physics: nlPhysics,
@@ -843,15 +844,15 @@ class HomeScreen extends StatelessWidget {
           return Pressable(
             onTap: item.go,
             child: GlassCard(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(8),
               child: SizedBox(
-                width: 72,
+                width: 58,
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Container(
-                      width: 40,
-                      height: 40,
+                      width: 34,
+                      height: 34,
                       decoration: BoxDecoration(
                         color: item.color,
                         borderRadius: BorderRadius.circular(12),
@@ -859,11 +860,14 @@ class HomeScreen extends StatelessWidget {
                       child: Icon(item.icon, color: Colors.white, size: 22),
                     ),
                     const SizedBox(height: 7),
-                    Text(
-                      item.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        item.label,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: const TextStyle(fontSize: 12),
+                      ),
                     ),
                   ],
                 ),
@@ -906,32 +910,44 @@ class HomeScreen extends StatelessWidget {
 
 /// Original Netline default wallpaper: deep gradient + soft glow orbs +
 /// fine network lines, painted in code (no third-party/Brave assets).
+/// Six built-in wallpapers painted in code (original artwork, no
+/// third-party assets/licences): navy/teal/gold nature-abstract palettes.
+const wallpaperPalettes = <List<Color>>[
+  [Color(0xFF0B1E4B), Color(0xFF123A7A), Color(0xFF0E5E6E), Color(0xFF0A2A3A)],
+  [Color(0xFF062A2E), Color(0xFF0E5E6E), Color(0xFF1FB6C1), Color(0xFF083344)],
+  [Color(0xFF1A1033), Color(0xFF3B2A6B), Color(0xFF0E7C86), Color(0xFF0B1E4B)],
+  [Color(0xFF2A1A08), Color(0xFF6B4A1A), Color(0xFFD9A441), Color(0xFF123A7A)],
+  [Color(0xFF041E2E), Color(0xFF0A3A5E), Color(0xFF18B7A6), Color(0xFF062A2E)],
+  [Color(0xFF0A2A3A), Color(0xFF0E7C86), Color(0xFFD9A441), Color(0xFF1A1033)],
+];
+
 class _NetlineWallpaper extends StatelessWidget {
-  const _NetlineWallpaper();
+  const _NetlineWallpaper({this.index = 0});
+  final int index;
 
   @override
   Widget build(BuildContext context) {
-    return const DecoratedBox(
+    final colors = wallpaperPalettes[index % wallpaperPalettes.length];
+    return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF0B1E4B),
-            Color(0xFF123A7A),
-            Color(0xFF0E5E6E),
-            Color(0xFF0A2A3A),
-          ],
-          stops: [0, 0.45, 0.78, 1],
+          colors: colors,
+          stops: const [0, 0.45, 0.78, 1],
         ),
       ),
-      child: CustomPaint(painter: _WallpaperPainter(), size: Size.infinite),
+      child: CustomPaint(
+        painter: _WallpaperPainter(accent: colors[2]),
+        size: Size.infinite,
+      ),
     );
   }
 }
 
 class _WallpaperPainter extends CustomPainter {
-  const _WallpaperPainter();
+  const _WallpaperPainter({this.accent = const Color(0xFF18B7A6)});
+  final Color accent;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -953,7 +969,7 @@ class _WallpaperPainter extends CustomPainter {
     orb(
       Offset(size.width * 0.1, size.height * 0.55),
       size.width * 0.5,
-      const Color(0xFF18B7A6).withValues(alpha: 0.35),
+      accent.withValues(alpha: 0.35),
     );
     orb(
       Offset(size.width * 0.75, size.height * 0.92),
@@ -989,7 +1005,8 @@ class _WallpaperPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_WallpaperPainter oldDelegate) => false;
+  bool shouldRepaint(_WallpaperPainter oldDelegate) =>
+      oldDelegate.accent != accent;
 }
 
 Widget _sheetField(
@@ -2563,6 +2580,64 @@ class _TabsScreenState extends State<TabsScreen> {
 
   BrowserState get state => widget.state;
 
+  void _tabsMenu(BuildContext context) {
+    showGlassSheet<void>(
+      context,
+      (sheet) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SettingRow(
+            title: state.t('closeAllTabs'),
+            subtitle: state.t('closeAllTabsNote'),
+            icon: CupertinoIcons.xmark_circle_fill,
+            iconColor: NLColors.red(sheet),
+            destructive: true,
+            onTap: () {
+              Navigator.of(sheet).pop();
+              _confirmCloseAll(context);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmCloseAll(BuildContext context) {
+    showGlassSheet<void>(
+      context,
+      (sheet) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            state.t('closeAllTabs'),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          Text(state.t('closeAllTabsNote')),
+          const SizedBox(height: 16),
+          SettingRow(
+            title: state.t('closeAllTabs'),
+            icon: CupertinoIcons.xmark_circle_fill,
+            iconColor: NLColors.red(sheet),
+            destructive: true,
+            onTap: () {
+              Navigator.of(sheet).pop();
+              state.closeAllNormalTabs();
+            },
+          ),
+          SettingRow(
+            title: state.t('cancel'),
+            icon: CupertinoIcons.arrow_uturn_left,
+            iconColor: NLColors.accent(sheet),
+            onTap: () => Navigator.of(sheet).pop(),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _openTab(TabInfo tab) {
     unawaited(state.activateTab(tab.id));
     if (widget.inBrowser) {
@@ -2638,6 +2713,19 @@ class _TabsScreenState extends State<TabsScreen> {
                     CupertinoIcons.add,
                     size: 22,
                     color: NLColors.accent(context),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Pressable(
+                onTap: () => _tabsMenu(context),
+                child: GlassSurface(
+                  radius: 22,
+                  padding: const EdgeInsets.all(10),
+                  child: Icon(
+                    CupertinoIcons.ellipsis_vertical,
+                    size: 22,
+                    color: NLColors.label(context),
                   ),
                 ),
               ),
@@ -3340,12 +3428,6 @@ class MoreScreen extends StatelessWidget {
         screen: SyncScreen(state: state),
       ),
       (
-        title: state.t('rss'),
-        icon: CupertinoIcons.news_solid,
-        color: NLColors.red(context),
-        screen: RssSettingsScreen(state: state),
-      ),
-      (
         title: state.t('playlist'),
         icon: CupertinoIcons.music_note_list,
         color: NLColors.pink,
@@ -3809,6 +3891,52 @@ class _SettingsScreenState extends State<SettingsScreen> {
               } catch (e) {
                 state.toast('$e');
               }
+            },
+          ),
+          for (var i = 0; i < BrowserState.wallpaperCount; i++)
+            SettingRow(
+              title: '${state.t('wallpaper')} ${i + 1}',
+              icon: CupertinoIcons.photo_fill,
+              iconColor: wallpaperPalettes[i][2],
+              trailing: state.wallpaperMode == 'fixed' &&
+                      state.wallpaperIndex == i &&
+                      state.homeWallpaperPath == null
+                  ? Icon(CupertinoIcons.checkmark_circle_fill,
+                      color: NLColors.accent(sheet))
+                  : null,
+              onTap: () async {
+                Navigator.of(sheet).pop();
+                await state.setWallpaperChoice('fixed', i);
+                state.toast(state.t('wallpaperSet'));
+              },
+            ),
+          SettingRow(
+            title: state.t('wallpaperAutoLaunch'),
+            icon: CupertinoIcons.shuffle,
+            iconColor: NLColors.teal,
+            trailing: state.wallpaperMode == 'autoLaunch'
+                ? Icon(CupertinoIcons.checkmark_circle_fill,
+                    color: NLColors.accent(sheet))
+                : null,
+            onTap: () async {
+              Navigator.of(sheet).pop();
+              await state.setWallpaperChoice(
+                  'autoLaunch', state.wallpaperIndex);
+              state.toast(state.t('wallpaperSet'));
+            },
+          ),
+          SettingRow(
+            title: state.t('wallpaperDaily'),
+            icon: CupertinoIcons.calendar,
+            iconColor: NLColors.orange,
+            trailing: state.wallpaperMode == 'daily'
+                ? Icon(CupertinoIcons.checkmark_circle_fill,
+                    color: NLColors.accent(sheet))
+                : null,
+            onTap: () async {
+              Navigator.of(sheet).pop();
+              await state.setWallpaperChoice('daily', state.wallpaperIndex);
+              state.toast(state.t('wallpaperSet'));
             },
           ),
           SettingRow(

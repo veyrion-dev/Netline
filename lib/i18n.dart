@@ -59,7 +59,6 @@ class L {
     'siteTitle': {'en': 'Title', 'ar': 'العنوان'},
     'siteUrl': {'en': 'URL', 'ar': 'الرابط'},
     'add': {'en': 'Add', 'ar': 'إضافة'},
-    'cancel': {'en': 'Cancel', 'ar': 'إلغاء'},
     'save': {'en': 'Save', 'ar': 'حفظ'},
     'delete': {'en': 'Delete', 'ar': 'حذف'},
     'close': {'en': 'Close', 'ar': 'إغلاق'},
@@ -149,6 +148,15 @@ class L {
     'clearRecentlyClosed': {'en': 'Clear', 'ar': 'مسح'},
     'noTabs': {'en': 'No tabs here', 'ar': 'لا تبويبات هنا'},
     'closeTab': {'en': 'Close tab', 'ar': 'إغلاق التبويب'},
+    'closeAllTabs': {
+      'en': 'Close all tabs',
+      'ar': 'إغلاق جميع علامات التبويب'
+    },
+    'closeAllTabsNote': {
+      'en': 'All normal tabs will close. Private tabs stay open.',
+      'ar': 'ستُغلق كل التبويبات العادية، وتبقى التبويبات الخاصة مفتوحة.'
+    },
+    'cancel': {'en': 'Cancel', 'ar': 'إلغاء'},
     'duplicateTab': {'en': 'Duplicate tab', 'ar': 'تكرار التبويب'},
     'moveToGroup': {'en': 'Move to group…', 'ar': 'نقل إلى مجموعة…'},
     'groupName': {'en': 'Group name', 'ar': 'اسم المجموعة'},
@@ -274,7 +282,6 @@ class L {
     'ai': {'en': 'AI assistant', 'ar': 'مساعد الذكاء الاصطناعي'},
     'passwords': {'en': 'Passwords', 'ar': 'كلمات المرور'},
     'sync': {'en': 'Sync', 'ar': 'المزامنة'},
-    'rss': {'en': 'News feeds (RSS)', 'ar': 'خلاصات الأخبار (RSS)'},
     'playlist': {'en': 'Offline playlist', 'ar': 'قائمة تشغيل دون اتصال'},
     'addons': {'en': 'Extensions', 'ar': 'الإضافات'},
     'userscripts': {'en': 'Userscripts & CSS', 'ar': 'سكربتات وCSS مخصصة'},
@@ -299,6 +306,14 @@ class L {
       'ar': 'إعادة خلفية Netline الافتراضية',
     },
     'wallpaperSet': {'en': 'Wallpaper updated', 'ar': 'تم تحديث الخلفية'},
+    'wallpaperAutoLaunch': {
+      'en': 'Change automatically on each launch',
+      'ar': 'تغيير تلقائي مع كل فتح'
+    },
+    'wallpaperDaily': {
+      'en': 'Change daily',
+      'ar': 'تغيير يومي'
+    },
     'general': {'en': 'General', 'ar': 'عام'},
     'data': {'en': 'Data', 'ar': 'البيانات'},
     'pip': {'en': 'Picture-in-picture', 'ar': 'صورة داخل صورة'},

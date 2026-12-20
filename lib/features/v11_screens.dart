@@ -78,7 +78,12 @@ Widget _sectionTitle(String text) => Padding(
   padding: const EdgeInsets.only(bottom: 8, top: 4),
   child: Text(
     text,
-    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+    style: const TextStyle(
+      fontSize: 17,
+      fontWeight: FontWeight.w700,
+      color: Color(0xFF1FB6C1),
+      decoration: TextDecoration.none,
+    ),
   ),
 );
 

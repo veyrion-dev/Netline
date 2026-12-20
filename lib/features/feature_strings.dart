@@ -95,13 +95,6 @@ const Map<String, Map<String, String>> featureStrings = {
   'sync_wrong_pass': {'en': 'Wrong passphrase or corrupted backup.', 'ar': 'عبارة سر خاطئة أو نسخة تالفة.'},
   'sync_pass_short': {'en': 'Use a passphrase of at least 8 characters.', 'ar': 'استخدم عبارة سر من 8 أحرف على الأقل.'},
   'sync_includes': {'en': 'Includes bookmarks, history, pinned sites and feature settings. Passwords and API keys are never exported.', 'ar': 'يشمل المفضلة والسجل والمواقع المثبتة وإعدادات الميزات. كلمات المرور ومفاتيح API لا تُصدَّر أبدًا.'},
-  // RSS
-  'rss_title': {'en': 'News feeds (RSS)', 'ar': 'خلاصات الأخبار (RSS)'},
-  'rss_add': {'en': 'Add feed', 'ar': 'إضافة خلاصة'},
-  'rss_feed_url': {'en': 'Feed URL (RSS/Atom)', 'ar': 'رابط الخلاصة (RSS/Atom)'},
-  'rss_latest': {'en': 'Latest news', 'ar': 'آخر الأخبار'},
-  'rss_none': {'en': 'No feeds yet. Add one in News feeds settings.', 'ar': 'لا خلاصات بعد. أضف واحدة من إعدادات خلاصات الأخبار.'},
-  'rss_invalid': {'en': 'That URL is not a valid RSS/Atom feed.', 'ar': 'هذا الرابط ليس خلاصة RSS/Atom صالحة.'},
   // playlist
   'pl_title': {'en': 'Offline playlist', 'ar': 'قائمة التشغيل دون اتصال'},
   'pl_add_url': {'en': 'Add media by URL', 'ar': 'إضافة وسائط برابط'},
