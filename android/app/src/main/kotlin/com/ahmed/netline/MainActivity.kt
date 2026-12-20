@@ -1,6 +1,7 @@
 package com.ahmed.netline
 
 import android.content.Intent
+import android.content.res.Configuration
 import com.ahmed.netline.delta.DeltaUpdatePlugin
 import com.ahmed.netline.engine.EnginePlugin
 import com.ahmed.netline.vpn.VpnPlugin
@@ -20,5 +21,18 @@ class MainActivity : FlutterFragmentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         EnginePlugin.handleIntent(intent)
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        EnginePlugin.onUserLeaveHint(this)
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        EnginePlugin.onPictureInPictureModeChanged(isInPictureInPictureMode)
     }
 }

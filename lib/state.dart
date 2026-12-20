@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'engine.dart';
 import 'features/passwords_screen.dart';
+import 'features/v11_logic.dart';
 import 'i18n.dart';
 import 'store.dart';
 import 'theme.dart';
@@ -20,6 +21,9 @@ class TabInfo {
     this.group,
     this.progress = 0,
     this.loading = false,
+    this.sleeping = false,
+    this.appMode = false,
+    this.sessionState = '',
   });
 
   final String id;
@@ -30,6 +34,14 @@ class TabInfo {
   String? group;
   int progress; // 0..100
   bool loading;
+  bool sleeping;
+  bool appMode; // opened from a home-screen site shortcut (minimal chrome)
+  String sessionState;
+  String webAppManifest = '';
+  String? translationFrom;
+  bool mediaPlaying = false;
+  String mediaTitle = '';
+  int lastActiveMs = DateTime.now().millisecondsSinceEpoch;
 
   /// Local navigation stack (for back/forward enablement; engine is source
   /// of truth for actual history).
@@ -59,6 +71,8 @@ class TabInfo {
     'private': private,
     'container': container,
     'group': group,
+    'sleeping': sleeping,
+    'sessionState': sessionState,
   };
 
   factory TabInfo.fromJson(Map<String, dynamic> j) => TabInfo(
@@ -68,6 +82,8 @@ class TabInfo {
     private: j['private'] == true,
     container: j['container']?.toString(),
     group: j['group']?.toString(),
+    sleeping: j['sleeping'] == true,
+    sessionState: j['sessionState']?.toString() ?? '',
   );
 }
 
@@ -118,7 +134,7 @@ class ContainerInfo {
 }
 
 /// Central browser state (contract: SPEC.md) + settings/site rules/downloads.
-class BrowserState extends ChangeNotifier {
+class BrowserState extends ChangeNotifier with WidgetsBindingObserver {
   BrowserState({Store? store, Engine? engine})
     : store = store ?? Store(),
       engine = engine ?? Engine();
@@ -168,6 +184,22 @@ class BrowserState extends ChangeNotifier {
   String engineVersion = '';
   bool engineReady = false;
   bool fullscreen = false;
+  bool pipActive = false;
+
+  // v1.1 settings
+  bool verticalTabs = false;
+  String? splitTabId;
+  bool gesturesEnabled = true;
+  String dataSaverMode = 'off'; // off | lite | strict
+  Map<String, dynamic> dataSaverStats = {};
+  double textScale = 1.0;
+  bool textReflow = false;
+  bool autoplayDefault = false;
+  int tabSleepMinutes = 15; // 0 = never
+  bool sessionRestoreEnabled = true;
+  bool crashRecovered = false;
+  List<OfflinePage> offlinePages = [];
+  Timer? _sleepTimer;
   Map<String, String>? pendingLogin; // {host, username} for PasswordsScreen
   List<Map<String, dynamic>> downloads = [];
 
@@ -185,6 +217,7 @@ class BrowserState extends ChangeNotifier {
     _initialized = true;
     await store.init();
     _restore();
+    WidgetsBinding.instance.addObserver(this);
     _eventSub = engine.events.listen(_onEvent, onError: (_) {});
     try {
       final info = await engine.init();
@@ -199,7 +232,24 @@ class BrowserState extends ChangeNotifier {
       engineReady = false;
     }
     await _applyPrivacyPrefs();
+    await _applyV11Settings();
+    _sleepTimer = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => unawaited(_sleepInactiveTabs()),
+    );
     notifyListeners();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      unawaited(engine.flushSessionStates().catchError((_) {}));
+      unawaited(saveAll());
+    }
+    if (state == AppLifecycleState.detached) {
+      unawaited(store.setBool('sessionCleanExit', true));
+    }
   }
 
   void _restore() {
@@ -215,11 +265,55 @@ class BrowserState extends ChangeNotifier {
         if (priv[k] is bool) privacy[k] = priv[k] as bool;
       }
     }
-    tabs = _decodeList(
-      store.getJson('tabs'),
-      TabInfo.fromJson,
-    ).where((tab) => !tab.private).toList();
-    activeTabId = store.getString('activeTabId') ?? '';
+    verticalTabs = store.getBool('verticalTabs') ?? false;
+    gesturesEnabled = store.getBool('gesturesEnabled') ?? true;
+    dataSaverMode = store.getString('dataSaverMode') ?? 'off';
+    final dsStats = store.getJson('dataSaverStats');
+    if (dsStats is Map) {
+      dataSaverStats = dsStats.map((k, v) => MapEntry(k.toString(), v));
+    }
+    textScale = (store.getDouble('textScale') ?? 1.0).clamp(0.7, 2.0);
+    textReflow = store.getBool('textReflow') ?? false;
+    autoplayDefault = store.getBool('autoplayDefault') ?? false;
+    tabSleepMinutes = store.getInt('tabSleepMinutes') ?? 15;
+    sessionRestoreEnabled = store.getBool('sessionRestoreEnabled') ?? true;
+    try {
+      offlinePages = decodeOfflinePages(store.getString('offlinePages') ?? '');
+    } catch (_) {
+      offlinePages = [];
+    }
+    final previousCleanExit = store.getBool('sessionCleanExit') ?? true;
+    final snapshotRaw = store.getString('sessionSnapshot') ?? '';
+    crashRecovered = !previousCleanExit && snapshotRaw.isNotEmpty;
+    unawaited(store.setBool('sessionCleanExit', false));
+    tabs = sessionRestoreEnabled
+        ? _decodeList(
+            store.getJson('tabs'),
+            TabInfo.fromJson,
+          ).where((tab) => !tab.private).toList()
+        : <TabInfo>[];
+    if (tabs.isEmpty && sessionRestoreEnabled && snapshotRaw.isNotEmpty) {
+      try {
+        final snapshot = decodeSessionSnapshot(snapshotRaw);
+        tabs = snapshot.tabs
+            .map(
+              (t) => TabInfo(
+                id: _newId(),
+                url: t.url,
+                title: t.title,
+                container: t.container,
+                group: t.group,
+              ),
+            )
+            .toList();
+        if (tabs.isNotEmpty && snapshot.activeIndex >= 0) {
+          activeTabId = tabs[snapshot.activeIndex.clamp(0, tabs.length - 1)].id;
+        }
+      } catch (_) {
+        tabs = [];
+      }
+    }
+    if (activeTabId.isEmpty) activeTabId = store.getString('activeTabId') ?? '';
     if (tabs.isEmpty) {
       final tab = TabInfo(id: _newId());
       tabs = [tab];
@@ -341,6 +435,36 @@ class BrowserState extends ChangeNotifier {
       store.setBool('glassBlur', glassBlur),
       store.setString('themeSetting', themeSetting),
       store.setJson('privacy', privacy),
+      store.setBool('verticalTabs', verticalTabs),
+      store.setBool('gesturesEnabled', gesturesEnabled),
+      store.setString('dataSaverMode', dataSaverMode),
+      store.setJson('dataSaverStats', dataSaverStats),
+      store.setDouble('textScale', textScale),
+      store.setBool('textReflow', textReflow),
+      store.setBool('autoplayDefault', autoplayDefault),
+      store.setInt('tabSleepMinutes', tabSleepMinutes),
+      store.setBool('sessionRestoreEnabled', sessionRestoreEnabled),
+      store.setString('offlinePages', encodeOfflinePages(offlinePages)),
+      store.setString(
+        'sessionSnapshot',
+        encodeSessionSnapshot(
+          tabs
+              .where((tab) => !tab.private)
+              .map(
+                (tab) => SessionTab(
+                  url: tab.url,
+                  title: tab.title,
+                  container: tab.container,
+                  group: tab.group,
+                ),
+              )
+              .toList(),
+          tabs
+              .where((tab) => !tab.private)
+              .toList()
+              .indexWhere((tab) => tab.id == activeTabId),
+        ),
+      ),
     ]);
   }
 
@@ -348,6 +472,9 @@ class BrowserState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _sleepTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(store.setBool('sessionCleanExit', true));
     _eventSub?.cancel();
     super.dispose();
   }
@@ -413,16 +540,179 @@ class BrowserState extends ChangeNotifier {
     }
   }
 
+  Future<void> _applyV11Settings() async {
+    try {
+      await engine.setTextScale(textScale);
+    } catch (_) {}
+    try {
+      await engine.setAutoplayDefault(autoplayDefault);
+    } catch (_) {}
+    try {
+      await engine.shieldCommand('setDataSaver', {'mode': dataSaverMode});
+      await engine.shieldCommand('setTextReflow', {'enabled': textReflow});
+      await engine.shieldCommand('setAutoplayDefault', {
+        'allowed': autoplayDefault,
+      });
+      final stats = await engine.shieldCommand('getDataSaverStats');
+      if (stats is Map && stats['dataSaver'] is Map) {
+        dataSaverStats = (stats['dataSaver'] as Map).map(
+          (k, v) => MapEntry(k.toString(), v),
+        );
+      }
+    } catch (_) {
+      // Shield may connect after init; settings are persisted and the
+      // shield also persists its own copy.
+    }
+  }
+
+  Future<void> setVerticalTabs(bool value) async {
+    verticalTabs = value;
+    notifyListeners();
+    await saveAll();
+  }
+
+  Future<void> setGesturesEnabled(bool value) async {
+    gesturesEnabled = value;
+    notifyListeners();
+    await saveAll();
+  }
+
+  Future<void> setDataSaverMode(String mode) async {
+    dataSaverMode = mode;
+    notifyListeners();
+    try {
+      final result = await engine.shieldCommand('setDataSaver', {'mode': mode});
+      if (result is Map && result['dataSaver'] is Map) {
+        dataSaverStats = (result['dataSaver'] as Map).map(
+          (k, v) => MapEntry(k.toString(), v),
+        );
+      }
+    } catch (_) {}
+    await saveAll();
+    notifyListeners();
+  }
+
+  Future<void> setTextScale(double value, {bool reload = false}) async {
+    textScale = value.clamp(0.7, 2.0);
+    notifyListeners();
+    try {
+      await engine.setTextScale(textScale, reload: reload);
+    } catch (_) {}
+    await saveAll();
+  }
+
+  Future<void> setTextReflow(bool value) async {
+    textReflow = value;
+    notifyListeners();
+    try {
+      await engine.shieldCommand('setTextReflow', {'enabled': value});
+    } catch (_) {}
+    await saveAll();
+  }
+
+  Future<void> setAutoplayDefault(bool value) async {
+    autoplayDefault = value;
+    notifyListeners();
+    try {
+      await engine.setAutoplayDefault(value);
+      await engine.shieldCommand('setAutoplayDefault', {'allowed': value});
+    } catch (_) {}
+    await saveAll();
+  }
+
+  Future<void> setTabSleepMinutes(int minutes) async {
+    tabSleepMinutes = minutes;
+    notifyListeners();
+    await saveAll();
+  }
+
+  Future<void> setSessionRestoreEnabled(bool value) async {
+    sessionRestoreEnabled = value;
+    notifyListeners();
+    await saveAll();
+  }
+
+  void setSplitTab(String? id) {
+    splitTabId = (id == null || id == activeTabId) ? null : id;
+    notifyListeners();
+    if (splitTabId != null) {
+      unawaited(activateTab(activeTabId));
+    } else {
+      unawaited(engine.setActiveTabs([activeTabId]).catchError((_) {}));
+    }
+  }
+
+  TabInfo? get splitTab => splitTabId == null
+      ? null
+      : tabs.where((tab) => tab.id == splitTabId).firstOrNull;
+
+  Future<void> sleepTab(String id) async {
+    final tab = tabs.where((e) => e.id == id).firstOrNull;
+    if (tab == null || tab.sleeping || id == activeTabId || id == splitTabId) {
+      return;
+    }
+    if (!_engineTabs.contains(id)) {
+      tab.sleeping = true;
+      notifyListeners();
+      _saveSoon();
+      return;
+    }
+    try {
+      final result = await engine.sleepTab(id);
+      final encoded = result['sessionState']?.toString() ?? '';
+      if (encoded.isNotEmpty && !tab.private) tab.sessionState = encoded;
+    } catch (_) {}
+    _engineTabs.remove(id);
+    tab.sleeping = true;
+    tab.loading = false;
+    notifyListeners();
+    _saveSoon();
+  }
+
+  Future<void> _sleepInactiveTabs() async {
+    if (tabSleepMinutes <= 0) return;
+    final cutoff =
+        DateTime.now().millisecondsSinceEpoch - tabSleepMinutes * 60000;
+    for (final tab in List<TabInfo>.of(tabs)) {
+      if (tab.id != activeTabId &&
+          tab.id != splitTabId &&
+          !tab.sleeping &&
+          !tab.mediaPlaying &&
+          tab.lastActiveMs < cutoff) {
+        await sleepTab(tab.id);
+      }
+    }
+  }
+
+  void addOfflinePage(OfflinePage page) {
+    offlinePages.removeWhere((p) => p.path == page.path);
+    offlinePages.insert(0, page);
+    notifyListeners();
+    _saveSoon();
+  }
+
+  void removeOfflinePage(OfflinePage page) {
+    offlinePages.remove(page);
+    notifyListeners();
+    _saveSoon();
+  }
+
   // ------------------------------------------------------------------ tabs
   /// Opens [url] (already normalized, may be empty for a blank tab) in a new
   /// tab and makes it active.
-  void openTab(String url, {bool private = false, String? container}) {
+  void openTab(
+    String url, {
+    bool private = false,
+    String? container,
+    bool appMode = false,
+  }) {
     final tab = TabInfo(
       id: _newId(),
       url: url,
       private: private,
       container: container,
       loading: url.isNotEmpty,
+      appMode: appMode,
     );
     tabs.add(tab);
     activeTabId = tab.id;
@@ -463,6 +753,10 @@ class BrowserState extends ChangeNotifier {
           tab.id,
           private: tab.private,
           container: tab.container,
+          sessionState: tab.private || tab.sessionState.isEmpty
+              ? null
+              : tab.sessionState,
+          desktopMode: rulesFor(tab.host)['desktop'] ?? false,
         );
         _engineTabs.add(tab.id);
       } catch (_) {
@@ -470,8 +764,16 @@ class BrowserState extends ChangeNotifier {
       }
     }
     try {
-      await engine.setActiveTab(tab.id);
-      if (load && tab.url.isNotEmpty) await engine.loadUrl(tab.id, tab.url);
+      final activeIds = <String>{
+        if (activeTabId.isNotEmpty) activeTabId,
+        if (splitTabId != null) splitTabId!,
+        tab.id,
+      }.toList();
+      await engine.setActiveTabs(activeIds);
+      final restored = !tab.private && tab.sessionState.isNotEmpty;
+      if (load && tab.url.isNotEmpty && !restored) {
+        await engine.loadUrl(tab.id, tab.url);
+      }
     } catch (_) {}
   }
 
@@ -479,12 +781,28 @@ class BrowserState extends ChangeNotifier {
   /// BrowserScreen when shown / when switching tabs).
   Future<void> activateTab(String id) async {
     activeTabId = id;
+    final tab = tabs.where((e) => e.id == id).firstOrNull;
+    if (tab != null) {
+      tab.sleeping = false;
+      tab.lastActiveMs = DateTime.now().millisecondsSinceEpoch;
+    }
     notifyListeners();
     _saveSoon();
-    final tab = tabs.where((e) => e.id == id).firstOrNull;
     if (tab == null) return;
     final fresh = !_engineTabs.contains(id);
     await _createEngineTab(tab, load: fresh && tab.url.isNotEmpty);
+    final split = splitTab;
+    if (split != null && split.id != id) {
+      split.sleeping = false;
+      split.lastActiveMs = DateTime.now().millisecondsSinceEpoch;
+      await _createEngineTab(
+        split,
+        load: !_engineTabs.contains(split.id) && split.url.isNotEmpty,
+      );
+      try {
+        await engine.setActiveTabs([id, split.id]);
+      } catch (_) {}
+    }
   }
 
   void closeTab(String id) {
@@ -496,6 +814,7 @@ class BrowserState extends ChangeNotifier {
       recentlyClosed = recentlyClosed.take(20).toList();
     }
     _engineTabs.remove(id);
+    if (splitTabId == id) splitTabId = null;
     unawaited(engine.closeTab(id).catchError((_) {}));
     if (tabs.isEmpty) {
       final blank = TabInfo(id: _newId());
@@ -645,6 +964,7 @@ class BrowserState extends ChangeNotifier {
     'scripts': false,
     'dark': false,
     'desktop': false,
+    'autoplay': autoplayDefault,
     ...?siteRules[host],
   };
 
@@ -667,6 +987,20 @@ class BrowserState extends ChangeNotifier {
           'host': host,
           'enabled': value,
         });
+      }
+      if (key == 'autoplay') {
+        await engine.setSitePermission(
+          host,
+          'autoplay',
+          value ? 'allow' : 'deny',
+        );
+      }
+      if (key == 'desktop') {
+        for (final tab in tabs.where((t) => t.host == host)) {
+          if (_engineTabs.contains(tab.id)) {
+            await engine.setDesktopMode(tab.id, value);
+          }
+        }
       }
     } catch (_) {
       // Persisted; re-applied by shield on next page load from its storage.

@@ -1,0 +1,36 @@
+# Netline Flatpak manifest — GitHub release bundle only, NOT Flathub
+# (Ahmed's decision). Build a .flatpak bundle with:
+#   flatpak-builder --repo=repo build-dir packaging/flatpak/com.ahmed.Netline.yml
+#   flatpak build-bundle repo Netline.flatpak com.ahmed.Netline
+# The GNOME runtime provides GTK3 + WebKitGTK 4.1 + libsoup3.
+app-id: com.ahmed.Netline
+runtime: org.gnome.Platform
+runtime-version: '50'
+sdk: org.gnome.Sdk
+command: netline
+finish-args:
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=dri
+  - --share=network
+  - --socket=pulseaudio
+  - --filesystem=xdg-download
+  - --talk-name=org.freedesktop.Notifications
+modules:
+  - name: netline
+    buildsystem: simple
+    build-commands:
+      - install -dm755 /app/lib/netline
+      - cp -a netline lib data xray /app/lib/netline/
+      - chmod 755 /app/lib/netline/netline /app/lib/netline/xray
+      - install -dm755 /app/bin
+      - printf '#!/bin/sh\nexec /app/lib/netline/netline "$@"\n' > /app/bin/netline
+      - chmod 755 /app/bin/netline
+      - install -Dm644 com.ahmed.netline.desktop /app/share/applications/com.ahmed.Netline.desktop
+      - install -Dm644 netline.png /app/share/icons/hicolor/256x256/apps/com.ahmed.Netline.png
+    sources:
+      - type: archive
+        url: https://github.com/veyrion-dev/Netline/releases/download/v1.1.0/netline-1.1.0-linux-x86_64.tar.gz
+        # sha256 set from the published release asset at bundle-build time
+        strip-components: 1

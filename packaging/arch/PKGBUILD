@@ -1,0 +1,64 @@
+# Netline — private browser on WebKitGTK (no Chromium/CEF/Electron).
+# Primary Linux delivery for CachyOS/Arch: build from source with
+#   makepkg -si
+# or install the prebuilt GitHub release asset with
+#   sudo pacman -U netline-1.1.0-1-x86_64.pkg.tar.zst
+# Maintainer: Veyrion <https://github.com/veyrion-dev/Netline>
+pkgname=netline
+pkgver=1.1.0
+pkgrel=1
+pkgdesc="Private browser on WebKitGTK with built-in ad/tracker blocking, temp mail (user-configured provider) and a V2Ray/Xray client"
+arch=('x86_64')
+url="https://github.com/veyrion-dev/Netline"
+license=('custom' 'MPL-2.0')  # Netline + bundled Xray-core
+# Verified against the built binary's DT_NEEDED (ldd): libwebkit2gtk-4.1,
+# libgtk-3, libsoup-3.0, libjavascriptcoregtk-4.1 (via webkit2gtk-4.1).
+depends=('gtk3' 'webkit2gtk-4.1' 'libsoup3')
+optdepends=(
+  'gst-plugins-base: WebKit media playback'
+  'gst-plugins-good: WebKit media playback'
+  'gst-libav: WebKit media codecs'
+)
+makedepends=('flutter' 'clang' 'cmake' 'ninja' 'pkgconf' 'unzip')
+# Xray-core is bundled (official release, pinned + checksum-verified);
+# Netline ships no VPN servers/configs — users import their own links.
+_xrayver=25.8.3
+source=(
+  "netline-$pkgver.tar.gz::https://github.com/veyrion-dev/Netline/archive/refs/tags/v$pkgver.tar.gz"
+  "Xray-linux-64-$_xrayver.zip::https://github.com/XTLS/Xray-core/releases/download/v$_xrayver/Xray-linux-64.zip"
+)
+sha256sums=(
+  'SKIP'  # replaced by the release tarball checksum at publish time
+  'f3f69cdccdf3443f25248f65bec0f621a7bd05c9d6fbbd5d9f064a8fce70f0fc'
+)
+options=('!strip' '!debug')
+
+build() {
+  cd "$srcdir/Netline-$pkgver"
+  flutter build linux --release -t lib/desktop_main.dart
+}
+
+package() {
+  cd "$srcdir/Netline-$pkgver"
+  local bundle="build/linux/x64/release/bundle"
+
+  # Flutter bundle (binary + lib/ + data/) under /usr/lib/netline.
+  install -dm755 "$pkgdir/usr/lib/netline"
+  cp -r "$bundle"/. "$pkgdir/usr/lib/netline/"
+  chmod 755 "$pkgdir/usr/lib/netline/netline"
+
+  # Bundled Xray core beside the binary (found via exe-relative lookup).
+  install -Dm755 "$srcdir/xray" "$pkgdir/usr/lib/netline/xray"
+  install -Dm644 "$srcdir/LICENSE" \
+    "$pkgdir/usr/share/licenses/$pkgname/LICENSE-Xray"
+
+  # Launcher, desktop entry, falcon icon.
+  install -dm755 "$pkgdir/usr/bin"
+  printf '#!/bin/sh\nexec /usr/lib/netline/netline "$@"\n' \
+    > "$pkgdir/usr/bin/netline"
+  chmod 755 "$pkgdir/usr/bin/netline"
+  install -Dm644 packaging/arch/com.ahmed.netline.desktop \
+    "$pkgdir/usr/share/applications/com.ahmed.netline.desktop"
+  install -Dm644 docs/icon.png \
+    "$pkgdir/usr/share/icons/hicolor/256x256/apps/netline.png"
+}

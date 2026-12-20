@@ -16,6 +16,8 @@ import 'features/playlist_screen.dart';
 import 'features/rss_screen.dart';
 import 'features/stats_card.dart';
 import 'features/sync_screen.dart';
+import 'features/v11_logic.dart';
+import 'features/v11_screens.dart';
 import 'features/userscripts_screen.dart';
 import 'features/vpn_screen.dart';
 import 'state.dart';
@@ -23,7 +25,67 @@ import 'theme.dart';
 
 const String kUpdateManifestUrl =
     'https://github.com/veyrion-dev/Netline/releases/latest/download/update.json';
-const String kAppVersion = '1.0.0';
+const String kAppVersion = '1.1.0';
+
+String _v11(BrowserState state, String en, String ar) =>
+    state.lang == 'ar' ? ar : en;
+
+Future<void> _scanQrAndOpen(BuildContext context, BrowserState state) async {
+  try {
+    final text = await state.engine.scanQr();
+    if (text == null || text.trim().isEmpty) return;
+    final payload = classifyQrPayload(text);
+    switch (payload.kind) {
+      case QrPayloadKind.url:
+        state.openTab(payload.value);
+        if (context.mounted) pushBrowser(context, state);
+      case QrPayloadKind.vpnConfig:
+        await Clipboard.setData(ClipboardData(text: payload.value));
+        state.toast(
+          _v11(
+            state,
+            'VPN config copied — open VPN and paste/scan it there',
+            'تم نسخ إعداد VPN — افتح VPN والصقه/امسحه هناك',
+          ),
+        );
+        if (context.mounted) _push(context, VpnScreen(state: state));
+      case QrPayloadKind.tabPayload:
+        await Clipboard.setData(ClipboardData(text: payload.value));
+        state.toast(
+          _v11(
+            state,
+            'Encrypted tab copied — paste it in Receive',
+            'تم نسخ التبويب المشفّر — الصقه في الاستقبال',
+          ),
+        );
+        if (context.mounted) {
+          _push(context, SendReceiveTabScreen(state: state));
+        }
+      case QrPayloadKind.text:
+        await Clipboard.setData(ClipboardData(text: payload.value));
+        state.toast(_v11(state, 'QR text copied', 'تم نسخ نص QR'));
+    }
+  } catch (e) {
+    state.toast('${state.t('failed')}: $e');
+  }
+}
+
+Future<void> _voiceSearch(BuildContext context, BrowserState state) async {
+  try {
+    final text = await state.engine.voiceSearch(
+      languageTag: state.lang == 'ar' ? 'ar-EG' : 'en-US',
+      prompt: state.t('voiceSearch'),
+    );
+    if (text == null || text.trim().isEmpty) {
+      state.toast(state.t('voiceUnavailable'));
+      return;
+    }
+    state.openTab(state.normalizeInput(text.trim()));
+    if (context.mounted) pushBrowser(context, state);
+  } catch (_) {
+    state.toast(state.t('voiceUnavailable'));
+  }
+}
 
 void pushBrowser(BuildContext context, BrowserState state) {
   Navigator.of(context)
@@ -139,6 +201,33 @@ class _NetlineShellState extends State<NetlineShell> {
               onTap: () {
                 Navigator.of(sheet).pop();
                 _push(context, DownloadsScreen(state: state));
+              },
+            ),
+            SettingRow(
+              title: state.t('scanQr'),
+              icon: CupertinoIcons.qrcode_viewfinder,
+              iconColor: NLColors.teal,
+              onTap: () {
+                Navigator.of(sheet).pop();
+                unawaited(_scanQrAndOpen(context, state));
+              },
+            ),
+            SettingRow(
+              title: state.t('voiceSearch'),
+              icon: CupertinoIcons.mic_fill,
+              iconColor: NLColors.pink,
+              onTap: () {
+                Navigator.of(sheet).pop();
+                unawaited(_voiceSearch(context, state));
+              },
+            ),
+            SettingRow(
+              title: state.t('offlinePages'),
+              icon: CupertinoIcons.arrow_down_doc_fill,
+              iconColor: NLColors.orange,
+              onTap: () {
+                Navigator.of(sheet).pop();
+                _push(context, OfflinePagesScreen(state: state));
               },
             ),
             SettingRow(
@@ -963,6 +1052,7 @@ class BrowserScreen extends StatefulWidget {
 
 class _BrowserScreenState extends State<BrowserScreen> {
   BrowserState get state => widget.state;
+  double _splitRatio = 0.5;
 
   @override
   void initState() {
@@ -992,16 +1082,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
             backgroundColor: tab.private ? const Color(0xFF120A24) : null,
             body: Stack(
               children: [
-                Positioned.fill(
-                  child: tab.isBlank
-                      ? _blankTab(context, tab)
-                      : AndroidView(
-                          key: ValueKey('gecko-${tab.id}'),
-                          viewType: 'netline/gecko',
-                          creationParams: {'tabId': tab.id},
-                          creationParamsCodec: const StandardMessageCodec(),
-                        ),
-                ),
+                Positioned.fill(child: _browserBody(context, tab)),
                 if (!state.fullscreen) ...[
                   if (tab.loading)
                     Positioned(
@@ -1020,18 +1101,322 @@ class _BrowserScreenState extends State<BrowserScreen> {
                         ),
                       ),
                     ),
-                  Positioned(
-                    left: 12,
-                    right: 12,
-                    bottom: MediaQuery.paddingOf(context).bottom + 10,
-                    child: _addressBar(context, tab, dark),
-                  ),
+                  if (tab.appMode)
+                    Positioned(
+                      left: 12,
+                      right: 12,
+                      top: MediaQuery.paddingOf(context).top + 8,
+                      child: _appModeBar(context, tab),
+                    )
+                  else
+                    Positioned(
+                      left: 12,
+                      right: 12,
+                      bottom: MediaQuery.paddingOf(context).bottom + 10,
+                      child: _addressBar(context, tab, dark),
+                    ),
                 ],
               ],
             ),
           ),
         );
       },
+    );
+  }
+
+  Widget _geckoView(TabInfo tab) => tab.isBlank
+      ? _blankTab(context, tab)
+      : AndroidView(
+          key: ValueKey('gecko-${tab.id}'),
+          viewType: 'netline/gecko',
+          creationParams: {'tabId': tab.id},
+          creationParamsCodec: const StandardMessageCodec(),
+        );
+
+  Widget _browserBody(BuildContext context, TabInfo tab) {
+    final split = state.splitTab;
+    Widget body;
+    if (split == null || split.id == tab.id) {
+      body = _geckoView(tab);
+    } else {
+      body = LayoutBuilder(
+        builder: (context, constraints) {
+          final horizontal = constraints.maxWidth >= constraints.maxHeight;
+          final divider = GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragUpdate: horizontal
+                ? (d) => setState(() {
+                    _splitRatio =
+                        (_splitRatio + d.delta.dx / constraints.maxWidth).clamp(
+                          0.25,
+                          0.75,
+                        );
+                  })
+                : null,
+            onVerticalDragUpdate: horizontal
+                ? null
+                : (d) => setState(() {
+                    _splitRatio =
+                        (_splitRatio + d.delta.dy / constraints.maxHeight)
+                            .clamp(0.25, 0.75);
+                  }),
+            child: Container(
+              width: horizontal ? 10 : null,
+              height: horizontal ? null : 10,
+              color: NLColors.separator(context),
+              child: Icon(
+                horizontal
+                    ? CupertinoIcons.ellipsis_vertical
+                    : CupertinoIcons.ellipsis,
+                size: 18,
+                color: NLColors.secondaryLabel(context),
+              ),
+            ),
+          );
+          Widget pane(TabInfo paneTab, bool focused) => Expanded(
+            flex: focused
+                ? (_splitRatio * 100).round()
+                : ((1 - _splitRatio) * 100).round(),
+            child: Stack(
+              children: [
+                Positioned.fill(child: _geckoView(paneTab)),
+                Positioned(
+                  left: 8,
+                  right: 8,
+                  top: MediaQuery.paddingOf(context).top + 6,
+                  child: Pressable(
+                    onTap: () => unawaited(state.activateTab(paneTab.id)),
+                    child: GlassSurface(
+                      radius: 16,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
+                      child: Row(
+                        children: [
+                          _favicon(
+                            context,
+                            paneTab.url,
+                            paneTab.title,
+                            size: 22,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              paneTab.title.isEmpty
+                                  ? paneTab.url
+                                  : paneTab.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontWeight: focused
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
+                                color: NLColors.label(context),
+                              ),
+                            ),
+                          ),
+                          if (focused)
+                            Icon(
+                              CupertinoIcons.checkmark_circle_fill,
+                              size: 18,
+                              color: NLColors.accent(context),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+          return horizontal
+              ? Row(children: [pane(tab, true), divider, pane(split, false)])
+              : Column(
+                  children: [pane(tab, true), divider, pane(split, false)],
+                );
+        },
+      );
+    }
+    if (state.verticalTabs) {
+      body = Row(
+        children: [
+          _verticalTabRail(context, tab),
+          Expanded(child: body),
+        ],
+      );
+    }
+    if (!state.gesturesEnabled) return body;
+    return Stack(
+      children: [
+        Positioned.fill(child: body),
+        PositionedDirectional(
+          start: 0,
+          top: 0,
+          bottom: 90,
+          width: 18,
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onHorizontalDragEnd: (d) {
+              if ((d.primaryVelocity ?? 0) > 250) _switchTab(-1);
+            },
+          ),
+        ),
+        PositionedDirectional(
+          end: 0,
+          top: 0,
+          bottom: 90,
+          width: 18,
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onHorizontalDragEnd: (d) {
+              if ((d.primaryVelocity ?? 0) < -250) _switchTab(1);
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _switchTab(int delta) {
+    if (state.tabs.length < 2) return;
+    final index = state.tabs.indexWhere((t) => t.id == state.activeTabId);
+    if (index < 0) return;
+    final next = state.tabs[(index + delta) % state.tabs.length];
+    unawaited(state.activateTab(next.id));
+  }
+
+  Widget _verticalTabRail(BuildContext context, TabInfo active) {
+    return Container(
+      width: 64,
+      padding: EdgeInsets.only(
+        top: MediaQuery.paddingOf(context).top + 8,
+        bottom: 96,
+      ),
+      color: NLColors.fieldFill(context).withValues(alpha: 0.55),
+      child: ListView(
+        physics: nlPhysics,
+        children: [
+          for (final tab in state.tabs)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              child: Pressable(
+                onTap: () => unawaited(state.activateTab(tab.id)),
+                onLongPress: () => _tabQuickMenu(context, tab),
+                child: Container(
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: tab.id == active.id
+                        ? NLColors.accent(context).withValues(alpha: 0.18)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: tab.id == active.id
+                          ? NLColors.accent(context)
+                          : Colors.transparent,
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      _favicon(context, tab.url, tab.title, size: 34),
+                      if (tab.sleeping)
+                        Icon(
+                          CupertinoIcons.moon_zzz_fill,
+                          size: 13,
+                          color: NLColors.secondaryLabel(context),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          Pressable(
+            onTap: () => state.openTab(''),
+            child: const Padding(
+              padding: EdgeInsets.all(12),
+              child: Icon(CupertinoIcons.add_circled, size: 28),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _tabQuickMenu(BuildContext context, TabInfo tab) {
+    showGlassSheet<void>(
+      context,
+      (sheet) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            tab.title.isEmpty ? tab.url : tab.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 12),
+          SettingRow(
+            title: state.t('splitScreen'),
+            icon: CupertinoIcons.rectangle_split_3x1_fill,
+            onTap: () {
+              Navigator.of(sheet).pop();
+              state.setSplitTab(tab.id == state.activeTabId ? null : tab.id);
+            },
+          ),
+          SettingRow(
+            title: tab.sleeping ? state.t('wakeTab') : state.t('sleepNow'),
+            icon: CupertinoIcons.moon_zzz_fill,
+            onTap: () {
+              Navigator.of(sheet).pop();
+              if (tab.sleeping) {
+                unawaited(state.activateTab(tab.id));
+              } else {
+                unawaited(state.sleepTab(tab.id));
+              }
+            },
+          ),
+          SettingRow(
+            title: state.t('closeTab'),
+            icon: CupertinoIcons.xmark_circle_fill,
+            destructive: true,
+            onTap: () {
+              Navigator.of(sheet).pop();
+              state.closeTab(tab.id);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _appModeBar(BuildContext context, TabInfo tab) {
+    return GlassBar(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      child: Row(
+        children: [
+          _favicon(context, tab.url, tab.title, size: 28),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              tab.title.isEmpty ? tab.host : tab.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+          _barButton(
+            context,
+            CupertinoIcons.arrow_clockwise,
+            () => unawaited(state.engine.reload(tab.id).catchError((_) {})),
+          ),
+          _barButton(
+            context,
+            CupertinoIcons.ellipsis,
+            () => _browserMenu(context, tab),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1076,6 +1461,52 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 onSubmitted: (v) {
                   if (v.trim().isNotEmpty) state.navigateActive(v);
                 },
+              ),
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Pressable(
+                    onTap: () => unawaited(_voiceSearch(context, state)),
+                    child: GlassSurface(
+                      radius: 22,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(CupertinoIcons.mic_fill, size: 19),
+                          const SizedBox(width: 7),
+                          Text(state.t('voiceSearch')),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Pressable(
+                    onTap: () => unawaited(_scanQrAndOpen(context, state)),
+                    child: GlassSurface(
+                      radius: 22,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            CupertinoIcons.qrcode_viewfinder,
+                            size: 19,
+                          ),
+                          const SizedBox(width: 7),
+                          Text(state.t('scanQr')),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 22),
               Wrap(
@@ -1122,168 +1553,189 @@ class _BrowserScreenState extends State<BrowserScreen> {
     final host = tab.host;
     final blocked = state.blockedFor(host);
     final rules = state.rulesFor(host);
-    return GlassBar(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-      child: Row(
-        children: [
-          _barButton(
-            context,
-            CupertinoIcons.chevron_back,
-            tab.canGoBack
-                ? () {
-                    tab.navIndex--;
-                    unawaited(state.engine.goBack(tab.id).catchError((_) {}));
-                  }
-                : null,
-          ),
-          _barButton(
-            context,
-            CupertinoIcons.chevron_forward,
-            tab.canGoForward
-                ? () {
-                    tab.navIndex++;
-                    unawaited(
-                      state.engine.goForward(tab.id).catchError((_) {}),
-                    );
-                  }
-                : null,
-          ),
-          Expanded(
-            child: Pressable(
-              onTap: () => _editAddress(context, tab),
-              child: Container(
-                height: 42,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  color: NLColors.fieldFill(context).withValues(alpha: 0.75),
-                  borderRadius: BorderRadius.circular(21),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      tab.private
-                          ? CupertinoIcons.eye_slash_fill
-                          : (tab.url.startsWith('https')
-                                ? CupertinoIcons.lock_fill
-                                : CupertinoIcons.globe),
-                      size: 15,
-                      color: tab.private
-                          ? NLColors.purple
-                          : NLColors.secondaryLabel(context),
-                    ),
-                    const SizedBox(width: 7),
-                    Expanded(
-                      child: Text(
-                        tab.isBlank
-                            ? state.t('searchOrTypeUrl')
-                            : (host.isEmpty ? tab.url : host),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 15,
-                          color: tab.isBlank
-                              ? NLColors.secondaryLabel(context)
-                              : NLColors.label(context),
+    return GestureDetector(
+      onVerticalDragEnd: state.gesturesEnabled
+          ? (d) {
+              if ((d.primaryVelocity ?? 0) > 350) {
+                unawaited(state.engine.reload(tab.id).catchError((_) {}));
+              }
+            }
+          : null,
+      onHorizontalDragEnd: state.gesturesEnabled
+          ? (d) {
+              final v = d.primaryVelocity ?? 0;
+              if (v > 450) _switchTab(-1);
+              if (v < -450) _switchTab(1);
+            }
+          : null,
+      child: GlassBar(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+        child: Row(
+          children: [
+            _barButton(
+              context,
+              CupertinoIcons.chevron_back,
+              tab.canGoBack
+                  ? () {
+                      tab.navIndex--;
+                      unawaited(state.engine.goBack(tab.id).catchError((_) {}));
+                    }
+                  : null,
+            ),
+            _barButton(
+              context,
+              CupertinoIcons.chevron_forward,
+              tab.canGoForward
+                  ? () {
+                      tab.navIndex++;
+                      unawaited(
+                        state.engine.goForward(tab.id).catchError((_) {}),
+                      );
+                    }
+                  : null,
+            ),
+            Expanded(
+              child: Pressable(
+                onTap: () => _editAddress(context, tab),
+                child: Container(
+                  height: 42,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: NLColors.fieldFill(context).withValues(alpha: 0.75),
+                    borderRadius: BorderRadius.circular(21),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        tab.private
+                            ? CupertinoIcons.eye_slash_fill
+                            : (tab.url.startsWith('https')
+                                  ? CupertinoIcons.lock_fill
+                                  : CupertinoIcons.globe),
+                        size: 15,
+                        color: tab.private
+                            ? NLColors.purple
+                            : NLColors.secondaryLabel(context),
+                      ),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          tab.isBlank
+                              ? state.t('searchOrTypeUrl')
+                              : (host.isEmpty ? tab.url : host),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            color: tab.isBlank
+                                ? NLColors.secondaryLabel(context)
+                                : NLColors.label(context),
+                          ),
                         ),
                       ),
+                      if (tab.container != null)
+                        Container(
+                          width: 9,
+                          height: 9,
+                          decoration: BoxDecoration(
+                            color: state.containerColor(tab.container),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            _barButton(
+              context,
+              tab.loading
+                  ? CupertinoIcons.xmark
+                  : CupertinoIcons.arrow_clockwise,
+              () => unawaited(
+                (tab.loading
+                        ? state.engine.stop(tab.id)
+                        : state.engine.reload(tab.id))
+                    .catchError((_) {}),
+              ),
+            ),
+            // Shield with blocked counter badge.
+            Pressable(
+              onTap: () => _shieldPanel(context, tab),
+              child: SizedBox(
+                width: 44,
+                height: 44,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Icon(
+                      rules['enabled'] == true
+                          ? CupertinoIcons.shield_fill
+                          : CupertinoIcons.shield_slash_fill,
+                      size: 23,
+                      color: rules['enabled'] == true
+                          ? NLColors.green(context)
+                          : NLColors.red(context),
                     ),
-                    if (tab.container != null)
-                      Container(
-                        width: 9,
-                        height: 9,
-                        decoration: BoxDecoration(
-                          color: state.containerColor(tab.container),
-                          shape: BoxShape.circle,
+                    if (blocked > 0)
+                      PositionedDirectional(
+                        top: 2,
+                        end: 0,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: NLColors.red(context),
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          child: Text(
+                            blocked > 999 ? '999+' : '$blocked',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
                       ),
                   ],
                 ),
               ),
             ),
-          ),
-          _barButton(
-            context,
-            tab.loading ? CupertinoIcons.xmark : CupertinoIcons.arrow_clockwise,
-            () => unawaited(
-              (tab.loading
-                      ? state.engine.stop(tab.id)
-                      : state.engine.reload(tab.id))
-                  .catchError((_) {}),
-            ),
-          ),
-          // Shield with blocked counter badge.
-          Pressable(
-            onTap: () => _shieldPanel(context, tab),
-            child: SizedBox(
-              width: 44,
-              height: 44,
-              child: Stack(
+            // Tabs count.
+            Pressable(
+              onTap: () =>
+                  _push(context, TabsScreen(state: state, inBrowser: true)),
+              child: Container(
+                width: 30,
+                height: 30,
+                margin: const EdgeInsets.symmetric(horizontal: 4),
                 alignment: Alignment.center,
-                children: [
-                  Icon(
-                    rules['enabled'] == true
-                        ? CupertinoIcons.shield_fill
-                        : CupertinoIcons.shield_slash_fill,
-                    size: 23,
-                    color: rules['enabled'] == true
-                        ? NLColors.green(context)
-                        : NLColors.red(context),
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: NLColors.label(context),
+                    width: 1.8,
                   ),
-                  if (blocked > 0)
-                    PositionedDirectional(
-                      top: 2,
-                      end: 0,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 5,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: NLColors.red(context),
-                          borderRadius: BorderRadius.circular(9),
-                        ),
-                        child: Text(
-                          blocked > 999 ? '999+' : '$blocked',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          // Tabs count.
-          Pressable(
-            onTap: () =>
-                _push(context, TabsScreen(state: state, inBrowser: true)),
-            child: Container(
-              width: 30,
-              height: 30,
-              margin: const EdgeInsets.symmetric(horizontal: 4),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                border: Border.all(color: NLColors.label(context), width: 1.8),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                '${state.tabs.length}',
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  '${state.tabs.length}',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
-          ),
-          _barButton(
-            context,
-            CupertinoIcons.ellipsis,
-            () => _browserMenu(context, tab),
-          ),
-        ],
+            _barButton(
+              context,
+              CupertinoIcons.ellipsis,
+              () => _browserMenu(context, tab),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1337,6 +1789,40 @@ class _BrowserScreenState extends State<BrowserScreen> {
                   Navigator.of(sheet).pop();
                   if (v.trim().isNotEmpty) state.navigateActive(v);
                 },
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: _primaryButton(
+                      sheet,
+                      state.t('voiceSearch'),
+                      () async {
+                        Navigator.of(sheet).pop();
+                        final text = await state.engine
+                            .voiceSearch(
+                              languageTag: state.lang == 'ar'
+                                  ? 'ar-EG'
+                                  : 'en-US',
+                              prompt: state.t('voiceSearch'),
+                            )
+                            .catchError((_) => null);
+                        if (text != null && text.trim().isNotEmpty) {
+                          state.navigateActive(text.trim());
+                        } else {
+                          state.toast(state.t('voiceUnavailable'));
+                        }
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _primaryButton(sheet, state.t('scanQr'), () {
+                      Navigator.of(sheet).pop();
+                      unawaited(_scanQrAndOpen(context, state));
+                    }),
+                  ),
+                ],
               ),
               if (suggestions.isNotEmpty) ...[
                 SectionTitle(state.t('suggestions')),
@@ -1497,11 +1983,30 @@ class _BrowserScreenState extends State<BrowserScreen> {
                       CupertinoIcons.desktopcomputer,
                       NLColors.purple,
                     ),
+                    toggle(
+                      'autoplay',
+                      state.t('allowAutoplay'),
+                      state.lang == 'ar'
+                          ? 'إيقافه يمنع تشغيل الفيديو/الصوت تلقائيًا في هذا الموقع'
+                          : 'Off blocks video/audio autoplay on this site',
+                      CupertinoIcons.play_circle_fill,
+                      NLColors.pink,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 12),
                 SettingGroup(
                   children: [
+                    SettingRow(
+                      title: state.t('sitePermissions'),
+                      subtitle: host,
+                      icon: CupertinoIcons.lock_shield_fill,
+                      iconColor: NLColors.accent(sheet),
+                      onTap: () {
+                        Navigator.of(sheet).pop();
+                        _push(context, SitePermissionsScreen(state: state));
+                      },
+                    ),
                     SettingRow(
                       title: state.t('zapElement'),
                       subtitle: state.t('zapHint'),
@@ -1647,6 +2152,203 @@ class _BrowserScreenState extends State<BrowserScreen> {
             SettingGroup(
               children: [
                 SettingRow(
+                  title: state.t('pip'),
+                  subtitle: tab.mediaPlaying
+                      ? tab.mediaTitle
+                      : _v11(
+                          state,
+                          'Play a video first, then use PiP',
+                          'شغّل فيديو أولًا ثم استخدم صورة داخل صورة',
+                        ),
+                  icon: CupertinoIcons.rectangle_on_rectangle,
+                  iconColor: NLColors.pink,
+                  onTap: tab.isBlank
+                      ? null
+                      : () async {
+                          Navigator.of(sheet).pop();
+                          try {
+                            final ok = await state.engine.requestPip(tab.id);
+                            if (!ok) {
+                              state.toast(
+                                _v11(
+                                  state,
+                                  'No playing video found for PiP',
+                                  'لا يوجد فيديو يعمل لصورة داخل صورة',
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            state.toast('$e');
+                          }
+                        },
+                ),
+                SettingRow(
+                  title: state.t('saveOffline'),
+                  subtitle: _v11(
+                    state,
+                    'PDF snapshot readable without internet',
+                    'نسخة PDF تُقرأ دون إنترنت',
+                  ),
+                  icon: CupertinoIcons.arrow_down_doc_fill,
+                  iconColor: NLColors.orange,
+                  onTap: tab.isBlank
+                      ? null
+                      : () async {
+                          Navigator.of(sheet).pop();
+                          try {
+                            final result = await state.engine.savePagePdf(
+                              tab.id,
+                              destination: 'offline',
+                            );
+                            final path =
+                                result['localPath']?.toString() ??
+                                result['path']?.toString() ??
+                                '';
+                            if (path.isEmpty) throw StateError('empty path');
+                            state.addOfflinePage(
+                              OfflinePage(
+                                url: tab.url,
+                                title: tab.title.isEmpty ? tab.host : tab.title,
+                                path: path,
+                                sizeBytes:
+                                    (result['sizeBytes'] as num?)?.toInt() ?? 0,
+                                savedAtMs:
+                                    DateTime.now().millisecondsSinceEpoch,
+                              ),
+                            );
+                            state.toast(state.t('saved'));
+                            if (context.mounted) {
+                              _push(context, OfflinePagesScreen(state: state));
+                            }
+                          } catch (e) {
+                            state.toast('${state.t('failed')}: $e');
+                          }
+                        },
+                ),
+                SettingRow(
+                  title: state.t('savePdf'),
+                  icon: CupertinoIcons.doc_fill,
+                  iconColor: NLColors.red(sheet),
+                  onTap: tab.isBlank
+                      ? null
+                      : () async {
+                          Navigator.of(sheet).pop();
+                          try {
+                            await state.engine.savePagePdf(
+                              tab.id,
+                              destination: 'downloads',
+                            );
+                            state.toast(state.t('saved'));
+                          } catch (e) {
+                            state.toast('${state.t('failed')}: $e');
+                          }
+                        },
+                ),
+                SettingRow(
+                  title: state.t('printPage'),
+                  icon: CupertinoIcons.printer_fill,
+                  iconColor: NLColors.secondaryLabel(sheet),
+                  onTap: tab.isBlank
+                      ? null
+                      : () async {
+                          Navigator.of(sheet).pop();
+                          try {
+                            await state.engine.printPage(
+                              tab.id,
+                              title: tab.title,
+                            );
+                          } catch (e) {
+                            state.toast('${state.t('failed')}: $e');
+                          }
+                        },
+                ),
+                SettingRow(
+                  title: state.t('fullScreenshot'),
+                  icon: CupertinoIcons.camera_fill,
+                  iconColor: NLColors.teal,
+                  onTap: tab.isBlank
+                      ? null
+                      : () async {
+                          Navigator.of(sheet).pop();
+                          try {
+                            final result = await state.engine
+                                .fullPageScreenshot(tab.id);
+                            state.toast(
+                              '${state.t('saved')}: ${result['filename'] ?? ''}',
+                            );
+                          } catch (e) {
+                            state.toast('${state.t('failed')}: $e');
+                          }
+                        },
+                ),
+                SettingRow(
+                  title: state.t('translatePage'),
+                  subtitle: _v11(
+                    state,
+                    'On-device after model download',
+                    'على الجهاز بعد تنزيل النموذج',
+                  ),
+                  icon: CupertinoIcons.globe,
+                  iconColor: NLColors.accent(sheet),
+                  onTap: tab.isBlank
+                      ? null
+                      : () {
+                          Navigator.of(sheet).pop();
+                          unawaited(showTranslationSheet(context, state, tab));
+                        },
+                ),
+                SettingRow(
+                  title: state.t('addToHome'),
+                  subtitle: state.t('shortcutNote'),
+                  icon: CupertinoIcons.plus_app_fill,
+                  iconColor: NLColors.green(sheet),
+                  onTap: tab.isBlank
+                      ? null
+                      : () async {
+                          Navigator.of(sheet).pop();
+                          try {
+                            final result = await state.engine.addHomeShortcut(
+                              url: tab.url,
+                              title: tab.title.isEmpty ? tab.host : tab.title,
+                              letter: (tab.title.isEmpty ? tab.host : tab.title)
+                                  .characters
+                                  .firstOrNull,
+                            );
+                            state.toast(
+                              result['ok'] == true
+                                  ? _v11(
+                                      state,
+                                      'Shortcut requested',
+                                      'تم طلب الاختصار',
+                                    )
+                                  : _v11(
+                                      state,
+                                      'Launcher does not support pinned shortcuts',
+                                      'المشغّل لا يدعم الاختصارات المثبتة',
+                                    ),
+                            );
+                          } catch (e) {
+                            state.toast('${state.t('failed')}: $e');
+                          }
+                        },
+                ),
+                SettingRow(
+                  title: state.t('sendTab'),
+                  icon: CupertinoIcons.paperplane_fill,
+                  iconColor: NLColors.indigo,
+                  onTap: tab.isBlank
+                      ? null
+                      : () {
+                          Navigator.of(sheet).pop();
+                          _push(context, SendReceiveTabScreen(state: state));
+                        },
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            SettingGroup(
+              children: [
+                SettingRow(
                   title: state.t('desktopMode'),
                   icon: CupertinoIcons.desktopcomputer,
                   iconColor: NLColors.purple,
@@ -1678,7 +2380,46 @@ class _BrowserScreenState extends State<BrowserScreen> {
                   iconColor: NLColors.red(sheet),
                   onTap: () {
                     Navigator.of(sheet).pop();
-                    _mediaSheet(context, tab);
+                    unawaited(showMediaDownloadSheet(context, state, tab));
+                  },
+                ),
+                SettingRow(
+                  title: state.splitTabId == null
+                      ? state.t('splitScreen')
+                      : state.t('closeSplit'),
+                  subtitle: state.splitTab == null
+                      ? state.t('chooseSplitTab')
+                      : (state.splitTab!.title.isEmpty
+                            ? state.splitTab!.url
+                            : state.splitTab!.title),
+                  icon: CupertinoIcons.rectangle_split_3x1_fill,
+                  iconColor: NLColors.teal,
+                  onTap: () {
+                    Navigator.of(sheet).pop();
+                    if (state.splitTabId != null) {
+                      state.setSplitTab(null);
+                    } else {
+                      _chooseSplitTab(context, tab);
+                    }
+                  },
+                ),
+                SettingRow(
+                  title: state.t('verticalTabs'),
+                  icon: CupertinoIcons.sidebar_left,
+                  iconColor: NLColors.indigo,
+                  trailing: IOSSwitch(
+                    value: state.verticalTabs,
+                    onChanged: (v) => unawaited(state.setVerticalTabs(v)),
+                  ),
+                ),
+                SettingRow(
+                  title: state.t('sitePermissions'),
+                  subtitle: tab.host,
+                  icon: CupertinoIcons.lock_shield_fill,
+                  iconColor: NLColors.accent(sheet),
+                  onTap: () {
+                    Navigator.of(sheet).pop();
+                    _push(context, SitePermissionsScreen(state: state));
                   },
                 ),
                 SettingRow(
@@ -1701,6 +2442,46 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 ),
               ],
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _chooseSplitTab(BuildContext context, TabInfo current) {
+    final others = state.tabs.where((t) => t.id != current.id).toList();
+    if (others.isEmpty) {
+      state.openTab('');
+      state.setSplitTab(state.activeTabId);
+      unawaited(state.activateTab(current.id));
+      return;
+    }
+    showGlassSheet<void>(
+      context,
+      (sheet) => SingleChildScrollView(
+        physics: nlPhysics,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              state.t('chooseSplitTab'),
+              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 12),
+            for (final tab in others)
+              SettingRow(
+                title: tab.title.isEmpty ? tab.url : tab.title,
+                subtitle: tab.sleeping ? state.t('sleeping') : tab.host,
+                icon: tab.sleeping
+                    ? CupertinoIcons.moon_zzz_fill
+                    : CupertinoIcons.globe,
+                onTap: () {
+                  Navigator.of(sheet).pop();
+                  state.setSplitTab(tab.id);
+                  unawaited(state.activateTab(current.id));
+                },
+              ),
           ],
         ),
       ),
@@ -1738,60 +2519,6 @@ class _BrowserScreenState extends State<BrowserScreen> {
               state.toast('$e');
             }
           }),
-        ],
-      ),
-    );
-  }
-
-  void _mediaSheet(BuildContext context, TabInfo tab) {
-    showGlassSheet<void>(
-      context,
-      (sheet) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            state.t('mediaOnPage'),
-            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 10),
-          if (tab.mediaItems.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 18),
-              child: Text(
-                state.t('noMedia'),
-                textAlign: TextAlign.center,
-                style: TextStyle(color: NLColors.secondaryLabel(sheet)),
-              ),
-            )
-          else
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                physics: nlPhysics,
-                children: [
-                  for (final m in tab.mediaItems)
-                    SettingRow(
-                      title: (m['title']?.toString().isNotEmpty ?? false)
-                          ? m['title'].toString()
-                          : (m['url']?.toString() ?? ''),
-                      subtitle: m['kind']?.toString(),
-                      icon: m['kind']?.toString() == 'audio'
-                          ? CupertinoIcons.music_note
-                          : CupertinoIcons.play_rectangle_fill,
-                      iconColor: NLColors.pink,
-                      onTap: () {
-                        Navigator.of(sheet).pop();
-                        state.openTab(
-                          m['url']?.toString() ?? '',
-                          private: tab.private,
-                          container: tab.container,
-                        );
-                      },
-                    ),
-                ],
-              ),
-            ),
         ],
       ),
     );
@@ -1930,6 +2657,26 @@ class _TabsScreenState extends State<TabsScreen> {
                 onChanged: (v) => setState(() => _query = v),
                 onSubmitted: (_) {},
               ),
+              if (state.crashRecovered) ...[
+                const SizedBox(height: 12),
+                GlassCard(
+                  child: Row(
+                    children: [
+                      Icon(
+                        CupertinoIcons.arrow_counterclockwise_circle_fill,
+                        color: NLColors.green(context),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(state.t('sessionRestored'))),
+                      Pressable(
+                        onTap: () =>
+                            setState(() => state.crashRecovered = false),
+                        child: const Icon(CupertinoIcons.xmark_circle_fill),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 14),
               SizedBox(
                 height: 40,
@@ -2097,6 +2844,18 @@ class _TabsScreenState extends State<TabsScreen> {
                               : null),
                   ),
                   const Spacer(),
+                  if (tab.sleeping)
+                    Icon(
+                      CupertinoIcons.moon_zzz_fill,
+                      size: 18,
+                      color: NLColors.secondaryLabel(context),
+                    ),
+                  if (tab.id == state.splitTabId)
+                    const Icon(
+                      CupertinoIcons.rectangle_split_3x1_fill,
+                      size: 18,
+                      color: NLColors.teal,
+                    ),
                   if (tab.private)
                     const Icon(
                       CupertinoIcons.eye_slash_fill,
@@ -2140,7 +2899,7 @@ class _TabsScreenState extends State<TabsScreen> {
               ),
               const SizedBox(height: 3),
               Text(
-                tab.url,
+                tab.sleeping ? '${state.t('sleeping')} · ${tab.url}' : tab.url,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -2197,6 +2956,50 @@ class _TabsScreenState extends State<TabsScreen> {
               Navigator.of(sheet).pop();
               _containerSheet(context, tab);
             },
+          ),
+          SettingRow(
+            title: state.splitTabId == tab.id
+                ? state.t('closeSplit')
+                : state.t('splitScreen'),
+            icon: CupertinoIcons.rectangle_split_3x1_fill,
+            iconColor: NLColors.teal,
+            onTap: () {
+              Navigator.of(sheet).pop();
+              if (state.splitTabId == tab.id) {
+                state.setSplitTab(null);
+              } else if (tab.id == state.activeTabId) {
+                state.toast(state.t('chooseSplitTab'));
+              } else {
+                state.setSplitTab(tab.id);
+              }
+            },
+          ),
+          SettingRow(
+            title: tab.sleeping ? state.t('wakeTab') : state.t('sleepNow'),
+            icon: CupertinoIcons.moon_zzz_fill,
+            iconColor: NLColors.indigo,
+            onTap: tab.id == state.activeTabId && !tab.sleeping
+                ? null
+                : () {
+                    Navigator.of(sheet).pop();
+                    if (tab.sleeping) {
+                      _openTab(tab);
+                    } else {
+                      unawaited(state.sleepTab(tab.id));
+                    }
+                  },
+          ),
+          SettingRow(
+            title: state.t('sendTab'),
+            icon: CupertinoIcons.paperplane_fill,
+            iconColor: NLColors.accent(sheet),
+            onTap: tab.isBlank
+                ? null
+                : () {
+                    Navigator.of(sheet).pop();
+                    unawaited(state.activateTab(tab.id));
+                    _push(context, SendReceiveTabScreen(state: state));
+                  },
           ),
           SettingRow(
             title: state.t('closeTab'),
@@ -2573,6 +3376,36 @@ class MoreScreen extends StatelessWidget {
         screen: UserscriptsScreen(state: state),
       ),
       (
+        title: state.t('offlinePages'),
+        icon: CupertinoIcons.arrow_down_doc_fill,
+        color: NLColors.orange,
+        screen: OfflinePagesScreen(state: state),
+      ),
+      (
+        title: state.t('importData'),
+        icon: CupertinoIcons.square_arrow_down_fill,
+        color: NLColors.green(context),
+        screen: ImportDataScreen(state: state),
+      ),
+      (
+        title: state.t('sitePermissions'),
+        icon: CupertinoIcons.lock_shield_fill,
+        color: NLColors.accent(context),
+        screen: SitePermissionsScreen(state: state),
+      ),
+      (
+        title: state.t('sendTab'),
+        icon: CupertinoIcons.paperplane_fill,
+        color: NLColors.indigo,
+        screen: SendReceiveTabScreen(state: state),
+      ),
+      (
+        title: state.t('autofill'),
+        icon: CupertinoIcons.textbox,
+        color: NLColors.teal,
+        screen: AutofillScreen(state: state),
+      ),
+      (
         title: state.lang == 'ar' ? 'VPN / بروكسي V2Ray' : 'VPN / V2Ray proxy',
         icon: CupertinoIcons.shield_lefthalf_fill,
         color: NLColors.teal,
@@ -2799,9 +3632,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ],
             ),
+            V11SettingsSection(state: state),
             SectionTitle(state.t('data')),
             SettingGroup(
               children: [
+                SettingRow(
+                  title: state.t('importData'),
+                  icon: CupertinoIcons.square_arrow_down_fill,
+                  iconColor: NLColors.green(context),
+                  onTap: () => _push(context, ImportDataScreen(state: state)),
+                ),
+                SettingRow(
+                  title: state.t('offlinePages'),
+                  subtitle: '${state.offlinePages.length}',
+                  icon: CupertinoIcons.arrow_down_doc_fill,
+                  iconColor: NLColors.orange,
+                  onTap: () => _push(context, OfflinePagesScreen(state: state)),
+                ),
+                SettingRow(
+                  title: state.t('sitePermissions'),
+                  icon: CupertinoIcons.lock_shield_fill,
+                  iconColor: NLColors.accent(context),
+                  onTap: () =>
+                      _push(context, SitePermissionsScreen(state: state)),
+                ),
+                SettingRow(
+                  title: state.t('autofill'),
+                  icon: CupertinoIcons.textbox,
+                  iconColor: NLColors.teal,
+                  onTap: () => _push(context, AutofillScreen(state: state)),
+                ),
                 SettingRow(
                   title: state.t('clearHistory'),
                   icon: CupertinoIcons.clock_fill,
@@ -3115,8 +3975,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
       final patchUrl = manifest['patchUrl']?.toString();
       final patchSha = manifest['patchSha256']?.toString();
-      final apkSha =
-          (manifest['apkSha256'] ?? manifest['sha256'])?.toString();
+      final apkSha = (manifest['apkSha256'] ?? manifest['sha256'])?.toString();
       var installed = false;
       if (patchUrl != null && patchSha != null && apkSha != null) {
         try {
@@ -3133,9 +3992,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 });
             final apkPath = rebuilt?['apkPath']?.toString();
             if (apkPath != null) {
-              await _deltaChannel.invokeMethod('installApk', {
-                'path': apkPath,
-              });
+              await _deltaChannel.invokeMethod('installApk', {'path': apkPath});
               installed = true;
             }
           }

@@ -12,10 +12,13 @@ import android.content.pm.ServiceInfo
 import android.graphics.Color
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.view.Gravity
+import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.ViewGroup
@@ -30,11 +33,11 @@ import java.io.File
  * service of type mediaPlayback declared in the manifest, with play/pause and
  * stop actions in its notification.
  *
- * Video picture: there is no extra Activity declared in the manifest (owned by
- * the coordinator), so the video surface is a full-screen [SurfaceView]
- * overlay attached to the current Activity's decor view while the app is in
- * the foreground. Tapping it toggles pause; the close button (top corner)
- * removes it and stops playback. Background video keeps playing audio only.
+ * Video picture: a full-screen [SurfaceView] overlay while Netline is in
+ * the foreground, transferred to PipActivity's surface for picture-in-
+ * picture. Playback itself lives in the foreground service, so leaving the
+ * app keeps video (in PiP) or audio playing with notification/lock-screen
+ * controls via a platform MediaSession.
  */
 internal object MediaController {
     @Volatile var player: MediaPlayer? = null
@@ -44,6 +47,9 @@ internal object MediaController {
     @Volatile var prepared: Boolean = false
     private var overlay: FrameLayout? = null
     private var surfaceView: SurfaceView? = null
+    @Volatile private var externalSurface: Surface? = null
+    @Volatile var mediaSession: MediaSession? = null
+        private set
 
     fun play(context: Context, path: String, title: String, isVideo: Boolean) {
         stopInternal(removeOverlay = true)
@@ -53,6 +59,7 @@ internal object MediaController {
         this.prepared = false
         val mp = MediaPlayer()
         player = mp
+        ensureMediaSession(context)
         mp.setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -71,8 +78,12 @@ internal object MediaController {
         }
         mp.setOnPreparedListener {
             prepared = true
-            if (isVideo) attachOverlayIfPossible()
+            if (isVideo && externalSurface == null) attachOverlayIfPossible()
+            externalSurface?.let { surface ->
+                try { it.setSurface(surface) } catch (e: Exception) { /* ignore */ }
+            }
             it.start()
+            updateMediaSession()
             MediaPlaybackService.refresh()
             emitState()
         }
@@ -108,6 +119,7 @@ internal object MediaController {
     fun pause() {
         val mp = player ?: return
         if (prepared && mp.isPlaying) mp.pause()
+        updateMediaSession()
         MediaPlaybackService.refresh()
         emitState()
     }
@@ -115,6 +127,7 @@ internal object MediaController {
     fun resume() {
         val mp = player ?: return
         if (prepared && !mp.isPlaying) mp.start()
+        updateMediaSession()
         MediaPlaybackService.refresh()
         emitState()
     }
@@ -136,6 +149,8 @@ internal object MediaController {
         val mp = player
         player = null
         prepared = false
+        externalSurface = null
+        updateMediaSession(stopped = true)
         if (mp != null) {
             try { if (mp.isPlaying) mp.stop() } catch (e: Exception) { /* ignore */ }
             try { mp.release() } catch (e: Exception) { /* ignore */ }
@@ -148,11 +163,15 @@ internal object MediaController {
         var playing = false
         var position = 0
         var duration = 0
+        var width = 0
+        var height = 0
         if (mp != null && prepared) {
             try {
                 playing = mp.isPlaying
                 position = mp.currentPosition
                 duration = mp.duration.coerceAtLeast(0)
+                width = mp.videoWidth
+                height = mp.videoHeight
             } catch (e: Exception) { /* player released */ }
         }
         return mapOf(
@@ -161,7 +180,10 @@ internal object MediaController {
             "duration" to duration,
             "title" to title,
             "path" to path,
-            "isVideo" to isVideo
+            "isVideo" to isVideo,
+            "videoWidth" to width,
+            "videoHeight" to height,
+            "hasPlayer" to (mp != null)
         )
     }
 
@@ -173,6 +195,73 @@ internal object MediaController {
                 "playing" to s["playing"], "position" to s["position"],
                 "duration" to s["duration"], "title" to s["title"]
             )
+        )
+    }
+
+    /** Transfer the video picture to PipActivity (or back by detaching). */
+    fun attachExternalSurface(surface: Surface) {
+        externalSurface = surface
+        onMain { detachOverlay() }
+        try { player?.setSurface(surface) } catch (e: Exception) { /* ignore */ }
+    }
+
+    fun detachExternalSurface(surface: Surface) {
+        if (externalSurface === surface) externalSurface = null
+        try { player?.setSurface(null) } catch (e: Exception) { /* ignore */ }
+        if (isVideo && player != null) attachOverlayIfPossible()
+    }
+
+    private fun ensureMediaSession(context: Context) {
+        if (mediaSession != null) return
+        val session = MediaSession(context, "NetlineMedia")
+        session.setCallback(object : MediaSession.Callback() {
+            override fun onPlay() = resume()
+            override fun onPause() = pause()
+            override fun onStop() = stop(context)
+            override fun onSeekTo(pos: Long) {
+                try { player?.seekTo(pos.toInt()) } catch (e: Exception) { /* ignore */ }
+                updateMediaSession()
+            }
+        })
+        session.isActive = true
+        mediaSession = session
+    }
+
+    private fun updateMediaSession(stopped: Boolean = false) {
+        val session = mediaSession ?: return
+        val mp = player
+        val playing = !stopped && mp != null && prepared && try {
+            mp.isPlaying
+        } catch (e: Exception) {
+            false
+        }
+        val position = if (mp != null && prepared) {
+            try { mp.currentPosition.toLong() } catch (e: Exception) { 0L }
+        } else 0L
+        val state = when {
+            stopped || mp == null -> PlaybackState.STATE_STOPPED
+            playing -> PlaybackState.STATE_PLAYING
+            prepared -> PlaybackState.STATE_PAUSED
+            else -> PlaybackState.STATE_BUFFERING
+        }
+        session.setPlaybackState(
+            PlaybackState.Builder()
+                .setState(state, position, if (playing) 1f else 0f)
+                .setActions(
+                    PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or
+                        PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP or
+                        PlaybackState.ACTION_SEEK_TO
+                )
+                .build()
+        )
+        session.setMetadata(
+            android.media.MediaMetadata.Builder()
+                .putString(android.media.MediaMetadata.METADATA_KEY_TITLE, title)
+                .putLong(
+                    android.media.MediaMetadata.METADATA_KEY_DURATION,
+                    (state()["duration"] as? Number)?.toLong() ?: 0L
+                )
+                .build()
         )
     }
 
@@ -313,6 +402,14 @@ class MediaPlaybackService : Service() {
             val playing = state["playing"] as? Boolean ?: false
             val openIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
             val builder = Notification.Builder(context, CHANNEL_ID)
+            MediaController.mediaSession?.sessionToken?.let { token ->
+                builder.setStyle(
+                    Notification.MediaStyle()
+                        .setMediaSession(token)
+                        .setShowActionsInCompactView(0, 1)
+                )
+            }
+            builder
                 .setSmallIcon(
                     if (playing) android.R.drawable.ic_media_pause
                     else android.R.drawable.ic_media_play

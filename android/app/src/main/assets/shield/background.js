@@ -36,7 +36,10 @@ const DEFAULT_SETTINGS = {
   httpsUpgrade: true,
   stripQuery: true,
   cookieBanners: true,
-  siteRules: {}, // host -> {shieldOff, aggressive, cookies:"allow"|"block", scripts:bool}
+  dataSaverMode: "off", // off | lite | strict
+  textReflow: false,
+  autoplayDefault: false,
+  siteRules: {}, // host -> {shieldOff, aggressive, cookies:"allow"|"block", scripts:bool, darkMode, autoplay}
   userscripts: [], // {id,name,code,match,enabled}
   customCss: "",
   zapRules: {}, // host -> [selector]
@@ -54,7 +57,19 @@ const DEFAULT_SETTINGS = {
 };
 
 let settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
-let stats = { totalBlocked: 0, byHost: {}, since: Date.now() };
+let stats = {
+  totalBlocked: 0,
+  byHost: {},
+  since: Date.now(),
+  dataSaver: { blockedRequests: 0, deferred: 0, estimatedSavedBytes: 0, byKind: {} },
+};
+const mediaAllowUntil = {}; // pageHost -> epoch ms (user tapped media in lite mode)
+const DATA_SAVER_ESTIMATES = {
+  image: 120 * 1024,
+  media: 3 * 1024 * 1024,
+  font: 60 * 1024,
+  other: 50 * 1024,
+};
 let listsMeta = {}; // key -> {version, updatedAt, source, ruleCount}
 let engine = null; // compiled filter engine
 let nativePort = null;
@@ -636,7 +651,13 @@ async function loadState() {
         stored.settings.proxy || {}
       );
     }
-    if (stored.stats) stats = stored.stats;
+    if (stored.stats) {
+      stats = Object.assign(stats, stored.stats);
+      stats.dataSaver = Object.assign(
+        { blockedRequests: 0, deferred: 0, estimatedSavedBytes: 0, byKind: {} },
+        stored.stats.dataSaver || {}
+      );
+    }
   } catch (e) { /* defaults */ }
 }
 
@@ -653,6 +674,28 @@ function recordBlocked(pageHost, category) {
   if (pageHost) stats.byHost[pageHost] = (stats.byHost[pageHost] || 0) + 1;
   saveState();
   sendNative({ type: "blocked", host: pageHost || "", category });
+}
+
+function recordDataSaver(pageHost, kind, deferred) {
+  if (!stats.dataSaver) {
+    stats.dataSaver = { blockedRequests: 0, deferred: 0, estimatedSavedBytes: 0, byKind: {} };
+  }
+  const estimate = DATA_SAVER_ESTIMATES[kind] || DATA_SAVER_ESTIMATES.other;
+  if (deferred) stats.dataSaver.deferred++;
+  else stats.dataSaver.blockedRequests++;
+  stats.dataSaver.estimatedSavedBytes += estimate;
+  stats.dataSaver.byKind[kind] = (stats.dataSaver.byKind[kind] || 0) + 1;
+  saveState();
+  sendNative({
+    type: "dataSaver",
+    host: pageHost || "",
+    kind,
+    deferred: !!deferred,
+    estimatedSavedBytes: estimate,
+    totalEstimatedSavedBytes: stats.dataSaver.estimatedSavedBytes,
+    blockedRequests: stats.dataSaver.blockedRequests,
+    deferredCount: stats.dataSaver.deferred,
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -737,6 +780,27 @@ browser.webRequest.onBeforeRequest.addListener(
     if (rule && rule.scripts === false && details.type === "script") {
       recordBlocked(pageHost, "site-rule");
       return { cancel: true };
+    }
+
+    // Data saver. Strict blocks image/media/font requests outright. Lite
+    // blocks media until the user actually taps a player (content script
+    // sends userMediaGesture, opening a 10-minute window for that host);
+    // lite image deferral happens in the content script (lazy loading).
+    const dataSaverMode = rule && rule.dataSaverOff ? "off" : settings.dataSaverMode;
+    if (dataSaverMode === "strict") {
+      const kind = details.type === "image" ? "image"
+        : details.type === "media" ? "media"
+        : details.type === "font" ? "font" : null;
+      const isFavicon = kind === "image" && /favicon/i.test(url);
+      if (kind && !isFavicon) {
+        recordDataSaver(pageHost, kind, false);
+        return { cancel: true };
+      }
+    } else if (dataSaverMode === "lite" && details.type === "media") {
+      if (!(mediaAllowUntil[pageHost] > Date.now())) {
+        recordDataSaver(pageHost, "media", true);
+        return { cancel: true };
+      }
     }
 
     // Aggressive mode: block third-party scripts/frames/xhr outright
@@ -981,6 +1045,10 @@ async function handleCommand(command, args) {
           httpsUpgrade: settings.httpsUpgrade,
           stripQuery: settings.stripQuery,
           cookieBanners: settings.cookieBanners,
+          dataSaverMode: settings.dataSaverMode,
+          textReflow: settings.textReflow,
+          autoplayDefault: settings.autoplayDefault,
+          dataSaver: stats.dataSaver,
           siteRules: settings.siteRules,
           privacyPrefs: settings.privacyPrefs,
           proxy: settings.proxy,
@@ -993,12 +1061,19 @@ async function handleCommand(command, args) {
       if (args.rule === null || args.clear) {
         delete settings.siteRules[host];
       } else {
-        settings.siteRules[host] = Object.assign(
-          {},
-          settings.siteRules[host] || {},
-          args.rule || args
-        );
-        delete settings.siteRules[host].host;
+        const incoming = Object.assign({}, args.rule || args);
+        delete incoming.host;
+        const merged = Object.assign({}, settings.siteRules[host] || {}, incoming);
+        // Translate Dart's UI-shaped booleans into shield semantics.
+        if ("enabled" in incoming) merged.shieldOff = !incoming.enabled;
+        if ("cookies" in incoming && typeof incoming.cookies === "boolean") {
+          merged.cookies = incoming.cookies ? "block" : "allow";
+        }
+        if ("scripts" in incoming && typeof incoming.scripts === "boolean") {
+          merged.scripts = !incoming.scripts; // Dart: block scripts; shield: scripts allowed
+        }
+        if ("dark" in incoming) merged.darkMode = !!incoming.dark;
+        settings.siteRules[host] = merged;
       }
       saveState();
       return { host, rule: settings.siteRules[host] || null };
@@ -1087,6 +1162,58 @@ async function handleCommand(command, args) {
       };
     }
 
+    case "setDataSaver":
+      settings.dataSaverMode = ["off", "lite", "strict"].includes(args.mode)
+        ? args.mode : "off";
+      saveState();
+      return { mode: settings.dataSaverMode, dataSaver: stats.dataSaver };
+
+    case "getDataSaverStats":
+      return { mode: settings.dataSaverMode, dataSaver: stats.dataSaver };
+
+    case "setTextReflow":
+      settings.textReflow = !!args.enabled;
+      saveState();
+      try {
+        await sendToActiveTab({ type: "applyTextReflow", enabled: settings.textReflow });
+      } catch (e) { /* no content script yet */ }
+      return { textReflow: settings.textReflow };
+
+    case "setAutoplayDefault":
+      settings.autoplayDefault = !!args.allowed;
+      saveState();
+      return { autoplayDefault: settings.autoplayDefault };
+
+    case "mediaControl": {
+      const tabs = await browser.tabs.query({});
+      const tab = tabs.find((t) => t.url === args.url) ||
+        tabs.find((t) => hostOf(t.url) === hostOf(args.url || ""));
+      if (!tab) throw new Error("media tab not found");
+      const action = args.action === "play" ? "play" : "pause";
+      await browser.tabs.executeScript(tab.id, {
+        code: "(()=>{const v=document.querySelector('video,audio');" +
+          "if(!v)return false; if('" + action + "'==='play'){v.play();}else{v.pause();}" +
+          "return true;})()",
+      });
+      return { ok: true, action };
+    }
+
+    case "scanMedia":
+      return sendToActiveTab({ type: "scanMedia" });
+
+    case "evalTab": {
+      const tabs = await browser.tabs.query({});
+      const tab = tabs.find((t) => t.url === args.url) ||
+        tabs.find((t) => hostOf(t.url) === hostOf(args.url || ""));
+      if (!tab) throw new Error("tab not found");
+      const wrapped =
+        "(function(){try{var __r=eval(" + JSON.stringify(args.code || "") + ");" +
+        "return JSON.stringify(__r===undefined?null:__r);}catch(e){" +
+        "return JSON.stringify({error:String(e&&e.message||e)});}})()";
+      const results = await browser.tabs.executeScript(tab.id, { code: wrapped });
+      return results && results.length ? results[0] : null;
+    }
+
     case "setProxy": {
       settings.proxy = {
         enabled: !!args.enabled,
@@ -1120,7 +1247,11 @@ browser.runtime.onMessage.addListener((message, sender) => {
       return Promise.resolve({
         host,
         shieldOff: !!(rule && rule.shieldOff),
-        darkMode: settings.darkMode,
+        darkMode: settings.darkMode || !!(rule && (rule.darkMode || rule.dark)),
+        dataSaverMode: rule && rule.dataSaverOff ? "off" : settings.dataSaverMode,
+        textReflow: !!settings.textReflow,
+        autoplayAllowed: rule && typeof rule.autoplay === "boolean"
+          ? rule.autoplay : !!settings.autoplayDefault,
         gpc: settings.gpc,
         cookieBanners: settings.cookieBanners &&
           !(rule && rule.cookies === "allow"),
@@ -1159,6 +1290,12 @@ browser.runtime.onMessage.addListener((message, sender) => {
       }
       return Promise.resolve({ ok: true });
     }
+    case "userMediaGesture":
+      if (host) mediaAllowUntil[host] = Date.now() + 10 * 60 * 1000;
+      return Promise.resolve({ ok: true });
+    case "dataSaverDeferred":
+      recordDataSaver(host, message.kind || "image", true);
+      return undefined;
     case "cosmeticBlocked":
       recordBlocked(host, "cosmetic");
       return undefined;

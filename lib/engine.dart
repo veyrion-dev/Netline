@@ -34,10 +34,14 @@ class Engine {
     String id, {
     bool private = false,
     String? container,
+    String? sessionState,
+    bool desktopMode = false,
   }) => _call('createTab', {
     'id': id,
     'private': private,
     'container': container,
+    'sessionState': sessionState,
+    'desktopMode': desktopMode,
   });
 
   Future<void> closeTab(String id) => _call('closeTab', {'id': id});
@@ -51,6 +55,146 @@ class Engine {
   Future<void> goForward(String id) => _call('goForward', {'id': id});
   Future<void> reload(String id) => _call('reload', {'id': id});
   Future<void> stop(String id) => _call('stop', {'id': id});
+
+  Future<void> setActiveTabs(List<String> ids) =>
+      _call('setActiveTabs', {'ids': ids});
+
+  /// Closes the engine session but keeps enough state to wake the tab.
+  Future<Map<String, dynamic>> sleepTab(String id) async =>
+      _asMap(await _call('sleepTab', {'id': id}));
+
+  Future<void> flushSessionStates() => _call('flushSessionStates');
+
+  Future<void> setDesktopMode(String id, bool enabled, {bool reload = true}) =>
+      _call('setDesktopMode', {'id': id, 'enabled': enabled, 'reload': reload});
+
+  Future<double> setTextScale(double factor, {bool reload = false}) async =>
+      ((await _call<num>('setTextScale', {
+                'factor': factor,
+                'reload': reload,
+              })) ??
+              factor)
+          .toDouble();
+
+  Future<bool> requestPip(String id) async =>
+      await _call<bool>('requestPip', {'id': id}) ?? false;
+  Future<void> exitPip() => _call('exitPip');
+  Future<bool> playlistPip() async => await _call<bool>('playlistPip') ?? false;
+
+  Future<String?> scanQr() => _call<String>('scanQr');
+  Future<String?> voiceSearch({String? languageTag, String? prompt}) =>
+      _call<String>('voiceSearch', {
+        'languageTag': languageTag,
+        'prompt': prompt,
+      });
+
+  Future<Map<String, dynamic>> savePagePdf(
+    String id, {
+    required String destination, // offline | downloads | cache
+    String? filename,
+  }) async => _asMap(
+    await _call('savePagePdf', {
+      'id': id,
+      'destination': destination,
+      'filename': filename,
+    }),
+  );
+
+  Future<bool> printPage(String id, {String? title}) async =>
+      await _call<bool>('printPage', {'id': id, 'title': title}) ?? false;
+
+  Future<Map<String, dynamic>> pdfInfo(String path) async =>
+      _asMap(await _call('pdfInfo', {'path': path}));
+
+  Future<Uint8List?> renderPdfPage(
+    String path, {
+    int index = 0,
+    int width = 1200,
+  }) => _call<Uint8List>('renderPdfPage', {
+    'path': path,
+    'index': index,
+    'width': width,
+  });
+
+  Future<bool> printPdf(String path, {String? title}) async =>
+      await _call<bool>('printPdf', {'path': path, 'title': title}) ?? false;
+
+  Future<Map<String, dynamic>> fullPageScreenshot(
+    String id, {
+    String? filename,
+  }) async => _asMap(
+    await _call('fullPageScreenshot', {'id': id, 'filename': filename}),
+  );
+
+  Future<Map<String, dynamic>> addHomeShortcut({
+    required String url,
+    required String title,
+    String? letter,
+    int? color,
+    bool dynamic = false,
+  }) async => _asMap(
+    await _call('addHomeShortcut', {
+      'url': url,
+      'title': title,
+      'letter': letter,
+      'color': color,
+      'dynamic': dynamic,
+    }),
+  );
+
+  Future<Map<String, dynamic>> sitePermissions() async =>
+      _asMap(await _call('sitePermissions'));
+
+  Future<void> setSitePermission(
+    String host,
+    String permission,
+    String? decision, // allow | deny | null=ask
+  ) => _call('setSitePermission', {
+    'host': host,
+    'permission': permission,
+    'decision': decision,
+  });
+
+  Future<void> clearSitePermissions() => _call('clearSitePermissions');
+
+  Future<void> setAutoplayDefault(bool allowed) =>
+      _call('setAutoplayDefault', {'allowed': allowed});
+
+  Future<Map<String, dynamic>> translationInfo(String id) async =>
+      _asMap(await _call('translationInfo', {'id': id}));
+
+  Future<int> translationDownloadSize(String from, String to) async =>
+      ((await _call<num>('translationDownloadSize', {
+                'from': from,
+                'to': to,
+              })) ??
+              0)
+          .toInt();
+
+  Future<bool> translatePage(
+    String id, {
+    required String from,
+    required String to,
+    bool downloadModel = true,
+  }) async =>
+      await _call<bool>('translatePage', {
+        'id': id,
+        'from': from,
+        'to': to,
+        'downloadModel': downloadModel,
+      }) ??
+      false;
+
+  Future<bool> restoreTranslation(String id) async =>
+      await _call<bool>('restoreTranslation', {'id': id}) ?? false;
+
+  Future<Map<String, dynamic>> autofillStatus() async =>
+      _asMap(await _call('autofillStatus'));
+
+  Future<bool> openAutofillSettings() async =>
+      await _call<bool>('openAutofillSettings') ?? false;
+
+  Future<void> resumeMedia() => _call('resumeMedia');
 
   /// Runs JS in the active tab via the shield extension; result is a JSON string.
   Future<String?> evalActive(String code) =>

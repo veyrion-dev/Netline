@@ -1,0 +1,22 @@
+pkgbase = netline-bin
+	pkgdesc = Private browser on WebKitGTK with built-in ad/tracker blocking (binary release)
+	pkgver = 1.1.0
+	pkgrel = 1
+	url = https://github.com/veyrion-dev/Netline
+	arch = x86_64
+	license = custom
+	license = MPL-2.0
+	depends = gtk3
+	depends = webkit2gtk-4.1
+	depends = libsoup3
+	optdepends = gst-plugins-base: WebKit media playback
+	optdepends = gst-plugins-good: WebKit media playback
+	optdepends = gst-libav: WebKit media codecs
+	provides = netline
+	conflicts = netline
+	options = !strip
+	options = !debug
+	source = netline-1.1.0-linux-x86_64.tar.gz::https://github.com/veyrion-dev/Netline/releases/download/v1.1.0/netline-1.1.0-linux-x86_64.tar.gz
+	sha256sums = SKIP
+
+pkgname = netline-bin

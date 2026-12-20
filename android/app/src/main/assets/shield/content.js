@@ -2,8 +2,9 @@
 /*
  * Netline Shield content script (document_start, all frames).
  * Cosmetic filtering, cookie-banner hiding, forced dark mode, GPC signal,
- * userscripts, custom CSS, element zapper, login-form detection/filling
- * and media detection. Page config comes from the background script.
+ * userscripts, custom CSS, element zapper, login-form detection/filling,
+ * media detection, data-saver deferral, autoplay control and text reflow.
+ * Page config comes from the background script.
  */
 (function () {
   if (window.__netlineShield) return;
@@ -52,6 +53,8 @@
   let styleElement = null;
   let darkStyleElement = null;
   let customCssElement = null;
+  let reflowStyleElement = null;
+  let dataSaverStyleElement = null;
 
   function ensureStyle(id) {
     let el = document.getElementById(id);
@@ -151,6 +154,106 @@
     }
   }
 
+  function applyTextReflow(enabled) {
+    if (!enabled) {
+      if (reflowStyleElement) reflowStyleElement.remove();
+      reflowStyleElement = null;
+      return;
+    }
+    reflowStyleElement = ensureStyle("netline-shield-reflow");
+    reflowStyleElement.textContent = [
+      "html,body{max-width:100vw !important;overflow-x:hidden !important;}",
+      "body,p,li,td,th,span,div{overflow-wrap:break-word !important;word-break:break-word !important;}",
+      "img,video,canvas,iframe,table{max-width:100% !important;height:auto !important;}",
+      "pre,code{white-space:pre-wrap !important;overflow-wrap:anywhere !important;}",
+      "table{display:block !important;overflow-x:auto !important;}",
+    ].join("\n");
+  }
+
+  function smallestSrcsetCandidate(srcset) {
+    const candidates = String(srcset || "")
+      .split(",")
+      .map((part) => part.trim().split(/\s+/))
+      .filter((parts) => parts[0]);
+    if (!candidates.length) return "";
+    candidates.sort((a, b) => {
+      const score = (parts) => {
+        const descriptor = parts[1] || "";
+        const n = parseFloat(descriptor);
+        return Number.isFinite(n) ? n : 99999;
+      };
+      return score(a) - score(b);
+    });
+    return candidates[0][0];
+  }
+
+  function applyDataSaver() {
+    if (!config || config.shieldOff) return;
+    const mode = config.dataSaverMode || "off";
+    if (mode === "off") return;
+    if (mode === "strict") {
+      dataSaverStyleElement = ensureStyle("netline-shield-data-saver");
+      dataSaverStyleElement.textContent =
+        "img,video,audio{outline:1px dashed rgba(127,127,127,.45) !important;" +
+        "background:rgba(127,127,127,.08) !important;min-height:24px !important;}";
+    }
+    document.querySelectorAll("img").forEach((img) => {
+      if (img.__netlineDataSaver) return;
+      img.__netlineDataSaver = true;
+      img.loading = "lazy";
+      img.decoding = "async";
+      if (mode === "lite" && img.srcset) {
+        const smallest = smallestSrcsetCandidate(img.srcset);
+        if (smallest) {
+          img.removeAttribute("srcset");
+          img.removeAttribute("sizes");
+          if (!img.src || img.currentSrc !== smallest) img.src = smallest;
+        }
+      }
+      browser.runtime
+        .sendMessage({ type: "dataSaverDeferred", url: location.href, kind: "image" })
+        .catch(() => {});
+    });
+    document.querySelectorAll("video, audio").forEach((media) => {
+      media.removeAttribute("autoplay");
+      media.autoplay = false;
+      if (mode === "lite" || mode === "strict") media.preload = "none";
+      if (!media.__netlineGesture) {
+        media.__netlineGesture = true;
+        const allow = () => {
+          browser.runtime
+            .sendMessage({ type: "userMediaGesture", url: location.href })
+            .catch(() => {});
+        };
+        media.addEventListener("pointerdown", allow, true);
+        media.addEventListener("click", allow, true);
+        media.addEventListener("play", allow, true);
+      }
+    });
+  }
+
+  function applyAutoplayPolicy() {
+    if (!config || config.autoplayAllowed) return;
+    document.querySelectorAll("video, audio").forEach((media) => {
+      media.removeAttribute("autoplay");
+      media.autoplay = false;
+      if (!media.paused && !media.__netlineUserPlayed) {
+        try { media.pause(); } catch (e) { /* ignore */ }
+      }
+      if (!media.__netlineAutoplayGuard) {
+        media.__netlineAutoplayGuard = true;
+        media.addEventListener("pointerdown", () => {
+          media.__netlineUserPlayed = true;
+        }, true);
+        media.addEventListener("play", () => {
+          if (!media.__netlineUserPlayed) {
+            try { media.pause(); } catch (e) { /* ignore */ }
+          }
+        }, true);
+      }
+    });
+  }
+
   // --- Login form detection + filling ---
   function findLoginFields() {
     const password = document.querySelector(
@@ -218,16 +321,34 @@
 
   // --- Media detection ---
   let mediaReported = new Set();
-  function detectMedia() {
-    if (!isTop) return;
+  const MEDIA_EXT = /\.(mp4|webm|mov|m4v|mkv|mp3|m4a|ogg|oga|opus|wav|flac|aac|m3u8|mpd)(\?|#|$)/i;
+  function mediaKindFor(url, fallback) {
+    const m = String(url || "").match(MEDIA_EXT);
+    if (!m) return fallback || "video";
+    const ext = m[1].toLowerCase();
+    if (ext === "m3u8" || ext === "mpd") return "stream";
+    if (["mp3", "m4a", "ogg", "oga", "opus", "wav", "flac", "aac"].includes(ext)) {
+      return "audio";
+    }
+    return "video";
+  }
+  function detectMedia(force) {
+    if (!isTop) return [];
+    if (force) mediaReported = new Set();
     const items = [];
     const push = (url, kind, title) => {
-      if (!url || mediaReported.has(url)) return;
+      if (!url) return;
       try {
         const absolute = new URL(url, location.href).toString();
-        if (!/^https?:/i.test(absolute)) return;
+        if (!/^https?:/i.test(absolute) || mediaReported.has(absolute)) return;
         mediaReported.add(absolute);
-        items.push({ url: absolute, kind, title: title || document.title || "" });
+        const resolvedKind = mediaKindFor(absolute, kind);
+        items.push({
+          url: absolute,
+          kind: resolvedKind,
+          title: title || document.title || "",
+          downloadable: resolvedKind !== "stream" && MEDIA_EXT.test(absolute),
+        });
       } catch (e) { /* ignore */ }
     };
     document.querySelectorAll("video, audio").forEach((el) => {
@@ -246,11 +367,24 @@
           : "video";
         push(meta.getAttribute("content"), kind, document.title);
       });
+    document.querySelectorAll("a[href]").forEach((a) => {
+      if (MEDIA_EXT.test(a.href)) {
+        push(a.href, mediaKindFor(a.href), (a.textContent || "").trim() || document.title);
+      }
+    });
+    try {
+      performance.getEntriesByType("resource").forEach((entry) => {
+        if (MEDIA_EXT.test(entry.name)) {
+          push(entry.name, mediaKindFor(entry.name), document.title);
+        }
+      });
+    } catch (e) { /* performance timeline unavailable */ }
     if (items.length) {
       browser.runtime
         .sendMessage({ type: "mediaDetected", url: location.href, items })
         .catch(() => {});
     }
+    return items;
   }
 
   // --- Element zapper ---
@@ -361,6 +495,14 @@
       case "applyCustomCss":
         applyCustomCss(message.css || "");
         return Promise.resolve({ ok: true });
+      case "applyTextReflow":
+        if (config) config.textReflow = !!message.enabled;
+        applyTextReflow(!!message.enabled);
+        return Promise.resolve({ ok: true });
+      case "scanMedia": {
+        const items = detectMedia(true);
+        return Promise.resolve({ ok: true, items });
+      }
       default:
         return undefined;
     }
@@ -383,8 +525,11 @@
       applyCosmetic();
       applyDarkMode(!!config.darkMode);
       applyCustomCss(config.customCss || "");
+      applyTextReflow(!!config.textReflow);
       const onReady = () => {
         applyCosmetic();
+        applyDataSaver();
+        applyAutoplayPolicy();
         watchLoginForm();
         detectMedia();
         runUserscripts(config.userscripts);
@@ -398,6 +543,8 @@
       const observer = new MutationObserver(() => {
         clearTimeout(mutationTimer);
         mutationTimer = setTimeout(() => {
+          applyDataSaver();
+          applyAutoplayPolicy();
           watchLoginForm();
           detectMedia();
         }, 800);

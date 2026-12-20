@@ -1,0 +1,14 @@
+Package: netline
+Version: 1.1.0-1
+Section: web
+Priority: optional
+Architecture: amd64
+Maintainer: Veyrion <https://github.com/veyrion-dev/Netline>
+Depends: libgtk-3-0, libwebkit2gtk-4.1-0, libsoup-3.0-0
+Recommends: gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-libav
+Homepage: https://github.com/veyrion-dev/Netline
+Description: Private browser on WebKitGTK with built-in ad/tracker blocking
+ Netline is a private desktop browser on WebKitGTK (no Chromium, CEF or
+ Electron) with a built-in ad/tracker shield, bookmarks/history, an
+ encrypted password vault, temp mail via a user-configured provider, and
+ a V2Ray/Xray client (no bundled servers; import your own links).

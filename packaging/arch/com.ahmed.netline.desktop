@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Netline
+Name[ar]=Netline
+GenericName=Web Browser
+GenericName[ar]=متصفح ويب
+Comment=Private browser on WebKitGTK — built-in ad & tracker blocking, no Chromium
+Comment[ar]=متصفح خاص على WebKitGTK — حظر مدمج للإعلانات والمتعقبات، بدون Chromium
+Exec=netline %U
+Icon=netline
+Terminal=false
+Categories=Network;WebBrowser;
+MimeType=text/html;text/xml;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+StartupWMClass=com.ahmed.netline
+Keywords=browser;privacy;webkit;vpn;

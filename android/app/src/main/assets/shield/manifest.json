@@ -41,7 +41,7 @@
     "geckoViewAddons",
     "nativeMessaging"
   ],
-  "version": "1.0.0",
+  "version": "1.1.0",
   "web_accessible_resources": [
     "lists/easylist.txt.gz",
     "lists/easyprivacy.txt.gz"

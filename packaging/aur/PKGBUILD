@@ -1,0 +1,36 @@
+# Netline (binary) — prepared in-repo only; NOT published to the AUR
+# (Ahmed's decision: GitHub releases only). Kept so the recipe is ready
+# if that ever changes.
+pkgname=netline-bin
+pkgver=1.1.0
+pkgrel=1
+pkgdesc="Private browser on WebKitGTK with built-in ad/tracker blocking (binary release)"
+arch=('x86_64')
+url="https://github.com/veyrion-dev/Netline"
+license=('custom' 'MPL-2.0')
+depends=('gtk3' 'webkit2gtk-4.1' 'libsoup3')
+optdepends=(
+  'gst-plugins-base: WebKit media playback'
+  'gst-plugins-good: WebKit media playback'
+  'gst-libav: WebKit media codecs'
+)
+provides=('netline')
+conflicts=('netline')
+source=("netline-$pkgver-linux-x86_64.tar.gz::https://github.com/veyrion-dev/Netline/releases/download/v$pkgver/netline-$pkgver-linux-x86_64.tar.gz")
+sha256sums=('SKIP')  # set from the published release asset checksum
+options=('!strip' '!debug')
+
+package() {
+  cd "$srcdir/netline-$pkgver-linux-x86_64"
+  install -dm755 "$pkgdir/usr/lib/netline"
+  cp -r netline lib data xray "$pkgdir/usr/lib/netline/"
+  chmod 755 "$pkgdir/usr/lib/netline/netline" "$pkgdir/usr/lib/netline/xray"
+  install -dm755 "$pkgdir/usr/bin"
+  printf '#!/bin/sh\nexec /usr/lib/netline/netline "$@"\n' \
+    > "$pkgdir/usr/bin/netline"
+  chmod 755 "$pkgdir/usr/bin/netline"
+  install -Dm644 com.ahmed.netline.desktop \
+    "$pkgdir/usr/share/applications/com.ahmed.netline.desktop"
+  install -Dm644 netline.png \
+    "$pkgdir/usr/share/icons/hicolor/256x256/apps/netline.png"
+}

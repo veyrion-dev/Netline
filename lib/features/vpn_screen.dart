@@ -40,38 +40,48 @@ const Map<String, Map<String, String>> vpnStrings = {
   'vpn_connecting': {'en': 'Connecting…', 'ar': 'جارٍ الاتصال…'},
   'vpn_no_server': {
     'en': 'Add your own server first — paste a link, import a file, or enter it manually. Netline ships with no servers.',
-    'ar': 'أضف سيرفرك أولًا — الصق رابطًا أو استورد ملفًا أو أدخله يدويًا. Netline لا يأتي بأي سيرفرات جاهزة.'
+    'ar': 'أضف سيرفرك أولًا — الصق رابطًا أو استورد ملفًا أو أدخله يدويًا. Netline لا يأتي بأي سيرفرات جاهزة.',
   },
-  'vpn_mode_browser': {'en': 'Browser only (SOCKS)', 'ar': 'المتصفح فقط (SOCKS)'},
+  'vpn_mode_browser': {
+    'en': 'Browser only (SOCKS)',
+    'ar': 'المتصفح فقط (SOCKS)',
+  },
   'vpn_mode_browser_sub': {
     'en': 'Xray listens on 127.0.0.1:10808 and Gecko is routed through it.',
-    'ar': 'Xray يستمع على 127.0.0.1:10808 ويُوجَّه المتصفح عبره.'
+    'ar': 'Xray يستمع على 127.0.0.1:10808 ويُوجَّه المتصفح عبره.',
   },
   'vpn_mode_device': {'en': 'Whole device (VPN)', 'ar': 'الجهاز كاملًا (VPN)'},
   'vpn_mode_device_sub': {
     'en': 'Android VPN for all other apps; Netline browser uses the SOCKS route at the same time.',
-    'ar': 'VPN أندرويد لكل التطبيقات الأخرى؛ ومتصفح Netline يستخدم مسار SOCKS في الوقت نفسه.'
+    'ar': 'VPN أندرويد لكل التطبيقات الأخرى؛ ومتصفح Netline يستخدم مسار SOCKS في الوقت نفسه.',
   },
-  'vpn_killswitch': {'en': 'Kill switch (browser)', 'ar': 'مفتاح الإيقاف الطارئ (المتصفح)'},
+  'vpn_killswitch': {
+    'en': 'Kill switch (browser)',
+    'ar': 'مفتاح الإيقاف الطارئ (المتصفح)',
+  },
   'vpn_killswitch_sub': {
     'en': 'If the tunnel drops or you disconnect, browser traffic is blocked (dead proxy port) instead of leaking direct. Turn this off to restore direct browsing.',
-    'ar': 'إذا سقط النفق أو قطعت الاتصال، تُحجب حركة المتصفح (منفذ بروكسي ميت) بدل التسريب المباشر. أوقفه لاستعادة التصفح المباشر.'
+    'ar': 'إذا سقط النفق أو قطعت الاتصال، تُحجب حركة المتصفح (منفذ بروكسي ميت) بدل التسريب المباشر. أوقفه لاستعادة التصفح المباشر.',
   },
   'vpn_dns': {'en': 'DNS resolver', 'ar': 'خادم DNS'},
   'vpn_dns_custom': {
     'en': 'Custom DNS (IPs or DoH URLs, comma separated)',
-    'ar': 'DNS مخصص (عناوين IP أو روابط DoH، مفصولة بفواصل)'
+    'ar': 'DNS مخصص (عناوين IP أو روابط DoH، مفصولة بفواصل)',
   },
   'vpn_servers': {'en': 'Your servers', 'ar': 'سيرفراتك'},
   'vpn_import_paste': {'en': 'Paste link', 'ar': 'لصق رابط'},
   'vpn_import_file': {'en': 'Import file', 'ar': 'استيراد ملف'},
+  'vpn_import_qr': {'en': 'Scan QR', 'ar': 'مسح QR'},
   'vpn_add_manual': {'en': 'Add manually', 'ar': 'إضافة يدوية'},
   'vpn_paste_hint': {
     'en': 'Paste vmess:// vless:// trojan:// or ss:// links (one per line)',
-    'ar': 'الصق روابط vmess:// أو vless:// أو trojan:// أو ss:// (رابط في كل سطر)'
+    'ar': 'الصق روابط vmess:// أو vless:// أو trojan:// أو ss:// (رابط في كل سطر)',
   },
   'vpn_imported': {'en': 'Server(s) imported', 'ar': 'تم استيراد السيرفرات'},
-  'vpn_import_failed': {'en': 'Could not parse that link/file', 'ar': 'تعذّر تحليل هذا الرابط/الملف'},
+  'vpn_import_failed': {
+    'en': 'Could not parse that link/file',
+    'ar': 'تعذّر تحليل هذا الرابط/الملف',
+  },
   'vpn_ping': {'en': 'Ping', 'ar': 'بينج'},
   'vpn_ping_all': {'en': 'Ping all', 'ar': 'بينج للكل'},
   'vpn_ping_failed': {'en': 'unreachable', 'ar': 'لا يرد'},
@@ -82,26 +92,29 @@ const Map<String, Map<String, String>> vpnStrings = {
   'vpn_log_empty': {'en': 'No log lines yet.', 'ar': 'لا سطور سجل بعد.'},
   'vpn_shield_partial': {
     'en': 'Partial: the Xray core is running, but the shield extension did not accept the setProxy command yet, so Gecko traffic is NOT routed through the tunnel. This needs the shield update described in docs/vpn.md.',
-    'ar': 'جزئي: نواة Xray تعمل، لكن إضافة الدرع لم تقبل أمر setProxy بعد، فحركة المتصفح ليست موجَّهة عبر النفق. يحتاج هذا تحديث الدرع الموضّح في docs/vpn.md.'
+    'ar': 'جزئي: نواة Xray تعمل، لكن إضافة الدرع لم تقبل أمر setProxy بعد، فحركة المتصفح ليست موجَّهة عبر النفق. يحتاج هذا تحديث الدرع الموضّح في docs/vpn.md.',
   },
   'vpn_qr_partial': {
-    'en': 'QR import is not available yet (no QR library is bundled). Paste the link or import a file instead.',
-    'ar': 'استيراد QR غير متاح بعد (لا مكتبة QR مضمّنة). الصق الرابط أو استورد ملفًا بدلًا من ذلك.'
+    'en': 'QR import uses the camera on-device; the scanned config is saved encrypted like pasted links.',
+    'ar': 'استيراد QR يستخدم الكاميرا على الجهاز؛ ويُحفظ الإعداد الممسوح مشفّرًا مثل الروابط الملصقة.',
   },
   'vpn_ss_plugin_warn': {
     'en': 'This Shadowsocks link carries a SIP002 plugin; Xray does not run ss plugins, so it may not connect.',
-    'ar': 'رابط Shadowsocks هذا يحمل إضافة SIP002؛ Xray لا يشغّل إضافات ss، فقد لا يتصل.'
+    'ar': 'رابط Shadowsocks هذا يحمل إضافة SIP002؛ Xray لا يشغّل إضافات ss، فقد لا يتصل.',
   },
   'vpn_core': {'en': 'Core', 'ar': 'النواة'},
   'vpn_plugin_missing': {
     'en': 'Native VPN plugin is not registered yet (VpnPlugin.register in MainActivity + manifest service + libv2ray.aar in Gradle).',
-    'ar': 'إضافة VPN الأصلية غير مسجّلة بعد (VpnPlugin.register في MainActivity + خدمة في manifest + libv2ray.aar في Gradle).'
+    'ar': 'إضافة VPN الأصلية غير مسجّلة بعد (VpnPlugin.register في MainActivity + خدمة في manifest + libv2ray.aar في Gradle).',
   },
   'vpn_selected': {'en': 'Selected', 'ar': 'المختار'},
   'vpn_edit_server': {'en': 'Edit server', 'ar': 'تحرير السيرفر'},
   'vpn_new_server': {'en': 'New server', 'ar': 'سيرفر جديد'},
   'vpn_field_name': {'en': 'Name', 'ar': 'الاسم'},
-  'vpn_field_address': {'en': 'Address (host or IP)', 'ar': 'العنوان (نطاق أو IP)'},
+  'vpn_field_address': {
+    'en': 'Address (host or IP)',
+    'ar': 'العنوان (نطاق أو IP)',
+  },
   'vpn_field_port': {'en': 'Port', 'ar': 'المنفذ'},
   'vpn_field_uuid': {'en': 'UUID', 'ar': 'UUID'},
   'vpn_field_password': {'en': 'Password', 'ar': 'كلمة السر'},
@@ -114,25 +127,41 @@ const Map<String, Map<String, String>> vpnStrings = {
   'vpn_field_sni': {'en': 'SNI (server name)', 'ar': 'SNI (اسم السيرفر)'},
   'vpn_field_allow_insecure': {
     'en': 'Allow insecure TLS (skip certificate check)',
-    'ar': 'السماح بـ TLS غير آمن (تخطي فحص الشهادة)'
+    'ar': 'السماح بـ TLS غير آمن (تخطي فحص الشهادة)',
   },
-  'vpn_field_alpn': {'en': 'ALPN (comma separated)', 'ar': 'ALPN (مفصولة بفواصل)'},
-  'vpn_field_fingerprint': {'en': 'TLS fingerprint (uTLS)', 'ar': 'بصمة TLS (uTLS)'},
+  'vpn_field_alpn': {
+    'en': 'ALPN (comma separated)',
+    'ar': 'ALPN (مفصولة بفواصل)',
+  },
+  'vpn_field_fingerprint': {
+    'en': 'TLS fingerprint (uTLS)',
+    'ar': 'بصمة TLS (uTLS)',
+  },
   'vpn_field_flow': {'en': 'Flow', 'ar': 'Flow'},
   'vpn_field_alter_id': {'en': 'AlterId', 'ar': 'AlterId'},
   'vpn_field_encryption': {'en': 'Encryption', 'ar': 'التشفير'},
-  'vpn_field_ss_method': {'en': 'Shadowsocks method', 'ar': 'طريقة تشفير Shadowsocks'},
-  'vpn_field_reality_key': {'en': 'REALITY public key', 'ar': 'مفتاح REALITY العام'},
-  'vpn_field_reality_sid': {'en': 'REALITY short ID', 'ar': 'معرّف REALITY القصير'},
+  'vpn_field_ss_method': {
+    'en': 'Shadowsocks method',
+    'ar': 'طريقة تشفير Shadowsocks',
+  },
+  'vpn_field_reality_key': {
+    'en': 'REALITY public key',
+    'ar': 'مفتاح REALITY العام',
+  },
+  'vpn_field_reality_sid': {
+    'en': 'REALITY short ID',
+    'ar': 'معرّف REALITY القصير',
+  },
   'vpn_field_reality_spx': {'en': 'REALITY spiderX', 'ar': 'REALITY spiderX'},
   'vpn_field_header_type': {'en': 'TCP header type', 'ar': 'نوع ترويسة TCP'},
   'vpn_invalid': {
     'en': 'Check the fields: address, port 1–65535 and UUID/password are required.',
-    'ar': 'تحقق من الحقول: العنوان والمنفذ 1–65535 وUUID/كلمة السر مطلوبة.'
+    'ar': 'تحقق من الحقول: العنوان والمنفذ 1–65535 وUUID/كلمة السر مطلوبة.',
   },
   'vpn_saved_encrypted': {
-    'en': 'Servers are stored encrypted (Android Keystore) on this device only.',
-    'ar': 'السيرفرات محفوظة مشفّرة (Android Keystore) على هذا الجهاز فقط.'
+    'en':
+        'Servers are stored encrypted (Android Keystore) on this device only.',
+    'ar': 'السيرفرات محفوظة مشفّرة (Android Keystore) على هذا الجهاز فقط.',
   },
 };
 
@@ -147,17 +176,18 @@ class VpnChannel {
   static const MethodChannel _methods = MethodChannel('netline/vpn');
   static const EventChannel _events = EventChannel('netline/vpn_events');
 
-  Stream<Map<String, dynamic>> get events => _events
-      .receiveBroadcastStream()
-      .map((e) => e is Map
-          ? e.map((k, v) => MapEntry(k.toString(), v))
-          : <String, dynamic>{});
+  Stream<Map<String, dynamic>> get events =>
+      _events.receiveBroadcastStream().map(
+        (e) => e is Map
+            ? e.map((k, v) => MapEntry(k.toString(), v))
+            : <String, dynamic>{},
+      );
 
   Future<Map<String, dynamic>> start(String configJson, VpnMode mode) async {
-    final r = await _methods.invokeMethod<Map<dynamic, dynamic>>(
-      'start',
-      {'configJson': configJson, 'mode': mode.name},
-    );
+    final r = await _methods.invokeMethod<Map<dynamic, dynamic>>('start', {
+      'configJson': configJson,
+      'mode': mode.name,
+    });
     return r?.map((k, v) => MapEntry(k.toString(), v)) ?? {};
   }
 
@@ -173,10 +203,10 @@ class VpnChannel {
 
   /// Real TCP connect timing to host:port (direct, not via tunnel).
   Future<int> ping(String host, int port) async {
-    final r = await _methods.invokeMethod<Map<dynamic, dynamic>>(
-      'ping',
-      {'host': host, 'port': port},
-    );
+    final r = await _methods.invokeMethod<Map<dynamic, dynamic>>('ping', {
+      'host': host,
+      'port': port,
+    });
     return (r?['ms'] as num?)?.toInt() ?? -1;
   }
 }
@@ -295,8 +325,11 @@ class _VpnScreenState extends State<VpnScreen> {
         if (decoded is List) {
           _servers = decoded
               .whereType<Map>()
-              .map((m) => VpnServer.fromJson(
-                  m.map((k, v) => MapEntry(k.toString(), v))))
+              .map(
+                (m) => VpnServer.fromJson(
+                  m.map((k, v) => MapEntry(k.toString(), v)),
+                ),
+              )
               .toList();
         }
       }
@@ -341,7 +374,10 @@ class _VpnScreenState extends State<VpnScreen> {
   /// Asks the shield extension to route Gecko through the local SOCKS.
   /// Returns false when the shield does not implement setProxy yet —
   /// the UI then labels browser routing as partial, honestly.
-  Future<bool> _applyShieldProxy({required bool enabled, required int port}) async {
+  Future<bool> _applyShieldProxy({
+    required bool enabled,
+    required int port,
+  }) async {
     try {
       final result = await state.engine.shieldCommand('setProxy', {
         'enabled': enabled,
@@ -359,9 +395,11 @@ class _VpnScreenState extends State<VpnScreen> {
 
   Future<void> _applyShieldBlock() async {
     final ok = await _applyShieldProxy(enabled: true, port: kKillSwitchPort);
-    _addLog(ok
-        ? 'kill switch: browser traffic blocked (dead proxy port $kKillSwitchPort)'
-        : 'kill switch could not block browser traffic (shield setProxy missing)');
+    _addLog(
+      ok
+          ? 'kill switch: browser traffic blocked (dead proxy port $kKillSwitchPort)'
+          : 'kill switch could not block browser traffic (shield setProxy missing)',
+    );
     if (mounted) setState(() => _shieldOk = ok);
   }
 
@@ -389,19 +427,21 @@ class _VpnScreenState extends State<VpnScreen> {
         dnsServers: _dnsServers,
       );
       _addLog(
-          'connecting to ${server.displayName} (${server.protocol.label}, ${_mode.name} mode)');
+        'connecting to ${server.displayName} (${server.protocol.label}, ${_mode.name} mode)',
+      );
       final status = await _channel.start(jsonEncode(config), _mode);
       _running = status['running'] == true;
       _coreVersion = status['coreVersion']?.toString() ?? _coreVersion;
       _pluginMissing = false;
       // Both modes route the browser through SOCKS (device mode excludes
       // Netline itself from the TUN to prevent core socket loops).
-      final shieldOk =
-          await _applyShieldProxy(enabled: true, port: kSocksPort);
+      final shieldOk = await _applyShieldProxy(enabled: true, port: kSocksPort);
       _shieldOk = shieldOk;
-      _addLog(shieldOk
-          ? 'browser routed via SOCKS $kSocksHost:$kSocksPort'
-          : 'browser NOT routed yet: shield setProxy missing (partial)');
+      _addLog(
+        shieldOk
+            ? 'browser routed via SOCKS $kSocksHost:$kSocksPort'
+            : 'browser NOT routed yet: shield setProxy missing (partial)',
+      );
       if (_running) state.toast(vt(state, 'vpn_connected'));
     } on MissingPluginException {
       _pluginMissing = true;
@@ -444,13 +484,15 @@ class _VpnScreenState extends State<VpnScreen> {
     try {
       final ms = await _channel.ping(server.address, server.port);
       if (mounted) {
-        setState(() => _pingResults[server.id] =
-            ms >= 0 ? '$ms ms' : vt(state, 'vpn_ping_failed'));
+        setState(
+          () => _pingResults[server.id] = ms >= 0
+              ? '$ms ms'
+              : vt(state, 'vpn_ping_failed'),
+        );
       }
     } catch (_) {
       if (mounted) {
-        setState(
-            () => _pingResults[server.id] = vt(state, 'vpn_ping_failed'));
+        setState(() => _pingResults[server.id] = vt(state, 'vpn_ping_failed'));
       }
     }
   }
@@ -494,9 +536,10 @@ class _VpnScreenState extends State<VpnScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(vt(state, 'vpn_import_paste'),
-              style:
-                  const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+          Text(
+            vt(state, 'vpn_import_paste'),
+            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+          ),
           const SizedBox(height: 12),
           TextField(
             controller: ctrl,
@@ -513,9 +556,13 @@ class _VpnScreenState extends State<VpnScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          Text(vt(state, 'vpn_qr_partial'),
-              style: TextStyle(
-                  fontSize: 13, color: NLColors.secondaryLabel(sheetContext))),
+          Text(
+            vt(state, 'vpn_qr_partial'),
+            style: TextStyle(
+              fontSize: 13,
+              color: NLColors.secondaryLabel(sheetContext),
+            ),
+          ),
           const SizedBox(height: 16),
           FeatureButton(
             label: tr(state, 'add'),
@@ -529,6 +576,17 @@ class _VpnScreenState extends State<VpnScreen> {
       await _importText(ctrl.text);
     }
     ctrl.dispose();
+  }
+
+  Future<void> _importQr() async {
+    try {
+      final text = await state.engine.scanQr();
+      if (text == null || text.trim().isEmpty) return;
+      await _importText(text);
+    } catch (e) {
+      state.toast(vt(state, 'vpn_import_failed'));
+      _addLog('QR import failed');
+    }
   }
 
   Future<void> _importFile() async {
@@ -548,7 +606,8 @@ class _VpnScreenState extends State<VpnScreen> {
       SpringPage(
         builder: (_) => _VpnServerEditor(
           state: state,
-          initial: existing?.copy() ??
+          initial:
+              existing?.copy() ??
               VpnServer(
                 id: 'srv-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}',
               ),
@@ -572,7 +631,10 @@ class _VpnScreenState extends State<VpnScreen> {
 
   Future<void> _deleteServer(VpnServer server) async {
     final ok = await confirmDialog(
-        context, state, '${vt(state, 'vpn_delete_confirm')}\n${server.displayName}');
+      context,
+      state,
+      '${vt(state, 'vpn_delete_confirm')}\n${server.displayName}',
+    );
     if (!ok) return;
     setState(() {
       _servers = _servers.where((s) => s.id != server.id).toList();
@@ -602,13 +664,19 @@ class _VpnScreenState extends State<VpnScreen> {
                     _statusCard(context),
                     if (_pluginMissing) ...[
                       const SizedBox(height: 12),
-                      _noticeCard(context, vt(state, 'vpn_plugin_missing'),
-                          NLColors.red(context)),
+                      _noticeCard(
+                        context,
+                        vt(state, 'vpn_plugin_missing'),
+                        NLColors.red(context),
+                      ),
                     ],
                     if (_running && !_shieldOk) ...[
                       const SizedBox(height: 12),
-                      _noticeCard(context, vt(state, 'vpn_shield_partial'),
-                          NLColors.orange),
+                      _noticeCard(
+                        context,
+                        vt(state, 'vpn_shield_partial'),
+                        NLColors.orange,
+                      ),
                     ],
                     SectionTitle(vt(state, 'settings')),
                     _settingsGroup(context),
@@ -618,10 +686,13 @@ class _VpnScreenState extends State<VpnScreen> {
                           ? null
                           : Pressable(
                               onTap: _pingAll,
-                              child: Text(vt(state, 'vpn_ping_all'),
-                                  style: TextStyle(
-                                      color: NLColors.accent(context),
-                                      fontWeight: FontWeight.w600)),
+                              child: Text(
+                                vt(state, 'vpn_ping_all'),
+                                style: TextStyle(
+                                  color: NLColors.accent(context),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             ),
                     ),
                     _importRow(context),
@@ -629,18 +700,23 @@ class _VpnScreenState extends State<VpnScreen> {
                     if (_servers.isEmpty)
                       GlassCard(child: Text(vt(state, 'vpn_no_server')))
                     else
-                      ..._servers.map((s) => Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: _serverCard(context, s),
-                          )),
+                      ..._servers.map(
+                        (s) => Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: _serverCard(context, s),
+                        ),
+                      ),
                     SectionTitle(
                       vt(state, 'vpn_log'),
                       trailing: Pressable(
                         onTap: () => setState(_log.clear),
-                        child: Text(vt(state, 'vpn_log_clear'),
-                            style: TextStyle(
-                                color: NLColors.accent(context),
-                                fontWeight: FontWeight.w600)),
+                        child: Text(
+                          vt(state, 'vpn_log_clear'),
+                          style: TextStyle(
+                            color: NLColors.accent(context),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                     ),
                     _logCard(context),
@@ -648,9 +724,10 @@ class _VpnScreenState extends State<VpnScreen> {
                     Text(
                       '${vt(state, 'vpn_saved_encrypted')}\n${vt(state, 'vpn_qr_partial')}',
                       style: TextStyle(
-                          fontSize: 13,
-                          height: 1.5,
-                          color: NLColors.secondaryLabel(context)),
+                        fontSize: 13,
+                        height: 1.5,
+                        color: NLColors.secondaryLabel(context),
+                      ),
                     ),
                   ],
                 ),
@@ -664,8 +741,11 @@ class _VpnScreenState extends State<VpnScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(CupertinoIcons.exclamationmark_triangle_fill,
-              color: color, size: 20),
+          Icon(
+            CupertinoIcons.exclamationmark_triangle_fill,
+            color: color,
+            size: 20,
+          ),
           const SizedBox(width: 10),
           Expanded(child: Text(text, style: const TextStyle(height: 1.45))),
         ],
@@ -703,8 +783,9 @@ class _VpnScreenState extends State<VpnScreen> {
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: (connected ? accent : Colors.black)
-                        .withValues(alpha: connected ? 0.45 : 0.15),
+                    color: (connected ? accent : Colors.black).withValues(
+                      alpha: connected ? 0.45 : 0.15,
+                    ),
                     blurRadius: 28,
                     offset: const Offset(0, 10),
                   ),
@@ -713,13 +794,14 @@ class _VpnScreenState extends State<VpnScreen> {
               child: _busy
                   ? const Center(
                       child: CupertinoActivityIndicator(
-                          color: Colors.white, radius: 16))
+                        color: Colors.white,
+                        radius: 16,
+                      ),
+                    )
                   : Icon(
                       CupertinoIcons.power,
                       size: 52,
-                      color: connected
-                          ? Colors.white
-                          : NLColors.label(context),
+                      color: connected ? Colors.white : NLColors.label(context),
                     ),
             ),
           ),
@@ -728,8 +810,8 @@ class _VpnScreenState extends State<VpnScreen> {
             _busy
                 ? vt(state, 'vpn_connecting')
                 : connected
-                    ? vt(state, 'vpn_connected')
-                    : vt(state, 'vpn_disconnected'),
+                ? vt(state, 'vpn_connected')
+                : vt(state, 'vpn_disconnected'),
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 4),
@@ -737,15 +819,19 @@ class _VpnScreenState extends State<VpnScreen> {
             _selected == null
                 ? vt(state, 'vpn_no_server')
                 : '${_selected!.displayName} · ${_selected!.protocol.label} · '
-                    '${_mode == VpnMode.device ? vt(state, 'vpn_mode_device') : vt(state, 'vpn_mode_browser')}',
+                      '${_mode == VpnMode.device ? vt(state, 'vpn_mode_device') : vt(state, 'vpn_mode_browser')}',
             textAlign: TextAlign.center,
             style: TextStyle(color: NLColors.secondaryLabel(context)),
           ),
           if (_coreVersion.isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text('${vt(state, 'vpn_core')}: $_coreVersion',
-                style: TextStyle(
-                    fontSize: 12, color: NLColors.secondaryLabel(context))),
+            Text(
+              '${vt(state, 'vpn_core')}: $_coreVersion',
+              style: TextStyle(
+                fontSize: 12,
+                color: NLColors.secondaryLabel(context),
+              ),
+            ),
           ],
           const SizedBox(height: 16),
           SizedBox(
@@ -772,8 +858,10 @@ class _VpnScreenState extends State<VpnScreen> {
           subtitle: vt(state, 'vpn_mode_browser_sub'),
           icon: CupertinoIcons.globe,
           trailing: _mode == VpnMode.browser
-              ? Icon(CupertinoIcons.check_mark_circled_solid,
-                  color: NLColors.accent(context))
+              ? Icon(
+                  CupertinoIcons.check_mark_circled_solid,
+                  color: NLColors.accent(context),
+                )
               : null,
           onTap: _running
               ? null
@@ -788,8 +876,10 @@ class _VpnScreenState extends State<VpnScreen> {
           icon: CupertinoIcons.shield_fill,
           iconColor: NLColors.orange,
           trailing: _mode == VpnMode.device
-              ? Icon(CupertinoIcons.check_mark_circled_solid,
-                  color: NLColors.accent(context))
+              ? Icon(
+                  CupertinoIcons.check_mark_circled_solid,
+                  color: NLColors.accent(context),
+                )
               : null,
           onTap: _running
               ? null
@@ -810,8 +900,10 @@ class _VpnScreenState extends State<VpnScreen> {
               await _saveSettings();
               if (!value && !_running) {
                 // Release a kill-switch block so browsing works again.
-                final ok =
-                    await _applyShieldProxy(enabled: false, port: kSocksPort);
+                final ok = await _applyShieldProxy(
+                  enabled: false,
+                  port: kSocksPort,
+                );
                 if (mounted) setState(() => _shieldOk = ok);
                 _addLog('kill switch off: browser direct');
               } else if (value) {
@@ -825,19 +917,27 @@ class _VpnScreenState extends State<VpnScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(vt(state, 'vpn_dns'),
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.w600)),
+              Text(
+                vt(state, 'vpn_dns'),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               DropdownButton<String>(
                 value: _dnsId,
                 isExpanded: true,
                 items: kDnsChoices
-                    .map((d) => DropdownMenuItem(
-                          value: d.id,
-                          child: Text(d.id == 'custom'
+                    .map(
+                      (d) => DropdownMenuItem(
+                        value: d.id,
+                        child: Text(
+                          d.id == 'custom'
                               ? vt(state, 'vpn_dns_custom')
-                              : d.label),
-                        ))
+                              : d.label,
+                        ),
+                      ),
+                    )
                     .toList(),
                 onChanged: (value) async {
                   if (value == null) return;
@@ -891,6 +991,15 @@ class _VpnScreenState extends State<VpnScreen> {
         const SizedBox(width: 8),
         Expanded(
           child: FeatureButton(
+            label: vt(state, 'vpn_import_qr'),
+            icon: Icons.qr_code_scanner,
+            filled: false,
+            onPressed: _importQr,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: FeatureButton(
             label: vt(state, 'vpn_add_manual'),
             icon: Icons.add,
             filled: false,
@@ -927,50 +1036,77 @@ class _VpnScreenState extends State<VpnScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(server.displayName,
-                        style: const TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.w600)),
+                    Text(
+                      server.displayName,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                     Text(
                       '${server.protocol.label} · ${server.address}:${server.port} · '
                       '${server.network}${server.tlsEnabled ? ' · ${server.security.toUpperCase()}' : ''}'
                       '${selected ? ' · ${vt(state, 'vpn_selected')}' : ''}',
                       style: TextStyle(
-                          fontSize: 13,
-                          color: NLColors.secondaryLabel(context)),
+                        fontSize: 13,
+                        color: NLColors.secondaryLabel(context),
+                      ),
                     ),
                   ],
                 ),
               ),
               if (ping != null)
-                Text(ping,
-                    style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: ping.contains('ms')
-                            ? NLColors.green(context)
-                            : NLColors.red(context))),
+                Text(
+                  ping,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: ping.contains('ms')
+                        ? NLColors.green(context)
+                        : NLColors.red(context),
+                  ),
+                ),
             ],
           ),
           if (server.ssPlugin.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(vt(state, 'vpn_ss_plugin_warn'),
-                style: TextStyle(fontSize: 12.5, color: NLColors.orange)),
+            Text(
+              vt(state, 'vpn_ss_plugin_warn'),
+              style: TextStyle(fontSize: 12.5, color: NLColors.orange),
+            ),
           ],
           const SizedBox(height: 10),
           Row(
             children: [
-              _smallAction(context, Icons.speed, vt(state, 'vpn_ping'),
-                  () => _ping(server)),
-              _smallAction(context, Icons.edit_outlined, tr(state, 'edit'),
-                  () => _editServer(existing: server)),
-              _smallAction(context, Icons.copy_outlined,
-                  vt(state, 'vpn_copy_link'), () async {
-                await Clipboard.setData(
-                    ClipboardData(text: buildShareLink(server)));
-                state.toast(tr(state, 'copied'));
-              }),
-              _smallAction(context, Icons.delete_outline, tr(state, 'delete'),
-                  () => _deleteServer(server),
-                  destructive: true),
+              _smallAction(
+                context,
+                Icons.speed,
+                vt(state, 'vpn_ping'),
+                () => _ping(server),
+              ),
+              _smallAction(
+                context,
+                Icons.edit_outlined,
+                tr(state, 'edit'),
+                () => _editServer(existing: server),
+              ),
+              _smallAction(
+                context,
+                Icons.copy_outlined,
+                vt(state, 'vpn_copy_link'),
+                () async {
+                  await Clipboard.setData(
+                    ClipboardData(text: buildShareLink(server)),
+                  );
+                  state.toast(tr(state, 'copied'));
+                },
+              ),
+              _smallAction(
+                context,
+                Icons.delete_outline,
+                tr(state, 'delete'),
+                () => _deleteServer(server),
+                destructive: true,
+              ),
             ],
           ),
         ],
@@ -985,8 +1121,9 @@ class _VpnScreenState extends State<VpnScreen> {
     VoidCallback onTap, {
     bool destructive = false,
   }) {
-    final color =
-        destructive ? NLColors.red(context) : NLColors.accent(context);
+    final color = destructive
+        ? NLColors.red(context)
+        : NLColors.accent(context);
     return Expanded(
       child: Pressable(
         onTap: onTap,
@@ -998,12 +1135,15 @@ class _VpnScreenState extends State<VpnScreen> {
               Icon(icon, size: 17, color: color),
               const SizedBox(width: 5),
               Flexible(
-                child: Text(label,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        color: color,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600)),
+                child: Text(
+                  label,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ],
           ),
@@ -1015,8 +1155,10 @@ class _VpnScreenState extends State<VpnScreen> {
   Widget _logCard(BuildContext context) {
     return GlassCard(
       child: _log.isEmpty
-          ? Text(vt(state, 'vpn_log_empty'),
-              style: TextStyle(color: NLColors.secondaryLabel(context)))
+          ? Text(
+              vt(state, 'vpn_log_empty'),
+              style: TextStyle(color: NLColors.secondaryLabel(context)),
+            )
           : ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 260),
               child: ListView.builder(
@@ -1031,7 +1173,10 @@ class _VpnScreenState extends State<VpnScreen> {
                     child: Text(
                       line,
                       style: const TextStyle(
-                          fontSize: 12.5, fontFamily: 'monospace', height: 1.35),
+                        fontSize: 12.5,
+                        fontFamily: 'monospace',
+                        height: 1.35,
+                      ),
                     ),
                   );
                 },
@@ -1081,9 +1226,22 @@ class _VpnServerEditorState extends State<_VpnServerEditor> {
   @override
   void dispose() {
     for (final c in [
-      _name, _address, _port, _credential, _path, _host, _serviceName,
-      _sni, _alpn, _fingerprint, _flow, _alterId, _realityKey,
-      _realitySid, _realitySpx, _ssMethod,
+      _name,
+      _address,
+      _port,
+      _credential,
+      _path,
+      _host,
+      _serviceName,
+      _sni,
+      _alpn,
+      _fingerprint,
+      _flow,
+      _alterId,
+      _realityKey,
+      _realitySid,
+      _realitySpx,
+      _ssMethod,
     ]) {
       c.dispose();
     }
@@ -1181,25 +1339,29 @@ class _VpnServerEditorState extends State<_VpnServerEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final isUuid = _s.protocol == VpnProtocol.vmess ||
-        _s.protocol == VpnProtocol.vless;
+    final isUuid =
+        _s.protocol == VpnProtocol.vmess || _s.protocol == VpnProtocol.vless;
     return Directionality(
       textDirection: state.rtl ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(vt(state,
-              widget.isNew ? 'vpn_new_server' : 'vpn_edit_server')),
+          title: Text(
+            vt(state, widget.isNew ? 'vpn_new_server' : 'vpn_edit_server'),
+          ),
           actions: [
             Pressable(
               onTap: _save,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Center(
-                  child: Text(tr(state, 'save'),
-                      style: TextStyle(
-                          color: NLColors.accent(context),
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700)),
+                  child: Text(
+                    tr(state, 'save'),
+                    style: TextStyle(
+                      color: NLColors.accent(context),
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -1231,16 +1393,21 @@ class _VpnServerEditorState extends State<_VpnServerEditor> {
               ),
               _field(_name, vt(state, 'vpn_field_name')),
               _field(_address, vt(state, 'vpn_field_address')),
-              _field(_port, vt(state, 'vpn_field_port'),
-                  keyboard: TextInputType.number),
+              _field(
+                _port,
+                vt(state, 'vpn_field_port'),
+                keyboard: TextInputType.number,
+              ),
               _field(
                 _credential,
                 vt(state, isUuid ? 'vpn_field_uuid' : 'vpn_field_password'),
                 obscure: !_showCredential,
                 suffix: IconButton(
-                  icon: Icon(_showCredential
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined),
+                  icon: Icon(
+                    _showCredential
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                  ),
                   onPressed: () =>
                       setState(() => _showCredential = !_showCredential),
                 ),
@@ -1257,8 +1424,11 @@ class _VpnServerEditorState extends State<_VpnServerEditor> {
                 _field(_ssMethod, vt(state, 'vpn_field_ss_method')),
               ],
               if (_s.protocol == VpnProtocol.vmess) ...[
-                _field(_alterId, vt(state, 'vpn_field_alter_id'),
-                    keyboard: TextInputType.number),
+                _field(
+                  _alterId,
+                  vt(state, 'vpn_field_alter_id'),
+                  keyboard: TextInputType.number,
+                ),
                 _dropdown<String>(
                   vt(state, 'vpn_field_encryption'),
                   kVmessSecurities.contains(_s.encryption)

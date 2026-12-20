@@ -19,15 +19,21 @@ String tr(BrowserState state, String key) {
   try {
     final v = L.t(key, state.lang);
     if (v.isNotEmpty && v != key) return v;
-  } catch (_) {/* fall through */}
+  } catch (_) {
+    /* fall through */
+  }
   final entry = featureStrings[key];
   if (entry == null) return key;
   return entry[state.lang] ?? entry['en'] ?? key;
 }
 
 // ------------------------------------------------------------ engine calls -
-Future<dynamic> _call(BrowserState s, String name, List<dynamic> pos,
-    Map<Symbol, dynamic> named) async {
+Future<dynamic> _call(
+  BrowserState s,
+  String name,
+  List<dynamic> pos,
+  Map<Symbol, dynamic> named,
+) async {
   final dynamic e = s.engine;
   try {
     return await _dispatch(e, name, pos, null);
@@ -37,7 +43,11 @@ Future<dynamic> _call(BrowserState s, String name, List<dynamic> pos,
 }
 
 Future<dynamic> _dispatch(
-    dynamic e, String name, List<dynamic> pos, Map<Symbol, dynamic>? named) {
+  dynamic e,
+  String name,
+  List<dynamic> pos,
+  Map<Symbol, dynamic>? named,
+) {
   // Dynamic dispatch by name; named==null means positional form.
   final Map<Symbol, dynamic> n = named ?? const {};
   switch (name) {
@@ -100,7 +110,8 @@ Future<dynamic> _dispatch(
               filename: n[#filename],
               cookie: n[#cookie],
               userAgent: n[#userAgent],
-              referer: n[#referer]);
+              referer: n[#referer],
+            );
     case 'pauseDownload':
       return named == null
           ? e.pauseDownload(pos[0])
@@ -134,16 +145,21 @@ Future<String?> engineEval(BrowserState s, String code) async {
 }
 
 Future<dynamic> engineShield(
-        BrowserState s, String command, Map<String, dynamic> args) =>
-    _call(s, 'shieldCommand', [command, args],
-        {#command: command, #args: args});
+  BrowserState s,
+  String command,
+  Map<String, dynamic> args,
+) => _call(
+  s,
+  'shieldCommand',
+  [command, args],
+  {#command: command, #args: args},
+);
 
 Future<String> engineEncrypt(BrowserState s, String plain) async =>
     (await _call(s, 'keystoreEncrypt', [plain], {#plain: plain})).toString();
 
 Future<String> engineDecrypt(BrowserState s, String cipher) async =>
-    (await _call(s, 'keystoreDecrypt', [cipher], {#cipher: cipher}))
-        .toString();
+    (await _call(s, 'keystoreDecrypt', [cipher], {#cipher: cipher})).toString();
 
 Future<bool> engineBiometric(BrowserState s, String title) async =>
     (await _call(s, 'biometricAuth', [title], {#title: title})) == true;
@@ -154,18 +170,28 @@ Future<String?> enginePickFile(BrowserState s, String mime) async {
 }
 
 Future<String?> engineSaveToDownloads(
-    BrowserState s, String path, String filename) async {
+  BrowserState s,
+  String path,
+  String filename,
+) async {
   final r = await _call(
-      s, 'saveToDownloads', [path, filename], {#path: path, #filename: filename});
+    s,
+    'saveToDownloads',
+    [path, filename],
+    {#path: path, #filename: filename},
+  );
   return r?.toString();
 }
 
 Future<void> engineOpenExternal(BrowserState s, String url) async =>
     _call(s, 'openExternal', [url], {#url: url});
 
-Future<dynamic> engineCall(BrowserState s, String name, List<dynamic> pos,
-        Map<Symbol, dynamic> named) =>
-    _call(s, name, pos, named);
+Future<dynamic> engineCall(
+  BrowserState s,
+  String name,
+  List<dynamic> pos,
+  Map<Symbol, dynamic> named,
+) => _call(s, name, pos, named);
 
 /// Engine event stream (Map events with `type`), empty if unavailable.
 Stream<Map<dynamic, dynamic>> engineEvents(BrowserState s) {
@@ -174,7 +200,9 @@ Stream<Map<dynamic, dynamic>> engineEvents(BrowserState s) {
     if (stream is Stream) {
       return stream.map((e) => e is Map ? e : <dynamic, dynamic>{});
     }
-  } catch (_) {/* no events */}
+  } catch (_) {
+    /* no events */
+  }
   return const Stream.empty();
 }
 
@@ -190,7 +218,9 @@ Future<void> storeSet(BrowserState s, String key, String value) async {
 
 /// JSON list stored under [key] (plain, non-sensitive settings only).
 Future<List<Map<String, dynamic>>> storeGetJsonList(
-    BrowserState s, String key) async {
+  BrowserState s,
+  String key,
+) async {
   final raw = await storeGet(s, key);
   if (raw == null || raw.isEmpty) return [];
   try {
@@ -201,17 +231,23 @@ Future<List<Map<String, dynamic>>> storeGetJsonList(
           .map((m) => m.map((k, v) => MapEntry(k.toString(), v)))
           .toList();
     }
-  } catch (_) {/* corrupted -> empty */}
+  } catch (_) {
+    /* corrupted -> empty */
+  }
   return [];
 }
 
 Future<void> storeSetJsonList(
-    BrowserState s, String key, List<Map<String, dynamic>> value) =>
-    storeSet(s, key, jsonEncode(value));
+  BrowserState s,
+  String key,
+  List<Map<String, dynamic>> value,
+) => storeSet(s, key, jsonEncode(value));
 
 /// Sensitive JSON list: encrypted with the Android Keystore before storing.
 Future<List<Map<String, dynamic>>> storeGetSecretList(
-    BrowserState s, String key) async {
+  BrowserState s,
+  String key,
+) async {
   final cipher = await storeGet(s, key);
   if (cipher == null || cipher.isEmpty) return [];
   final plain = await engineDecrypt(s, cipher);
@@ -226,7 +262,10 @@ Future<List<Map<String, dynamic>>> storeGetSecretList(
 }
 
 Future<void> storeSetSecretList(
-    BrowserState s, String key, List<Map<String, dynamic>> value) async {
+  BrowserState s,
+  String key,
+  List<Map<String, dynamic>> value,
+) async {
   final cipher = await engineEncrypt(s, jsonEncode(value));
   await storeSet(s, key, cipher);
 }
@@ -280,8 +319,7 @@ Future<HttpResult> httpJson(
     }
     if ((result.status == 429 || result.status >= 500) &&
         attempt < maxRetries) {
-      final retryAfter =
-          int.tryParse(result.headers['retry-after'] ?? '');
+      final retryAfter = int.tryParse(result.headers['retry-after'] ?? '');
       final wait = backoffDelay(attempt, retryAfterSeconds: retryAfter);
       onRateLimited?.call(wait);
       await Future<void>.delayed(wait);
@@ -292,14 +330,18 @@ Future<HttpResult> httpJson(
   }
 }
 
-Future<HttpResult> _httpOnce(String method, String url,
-    Map<String, dynamic>? body, Map<String, String>? headers,
-    Duration timeout) async {
+Future<HttpResult> _httpOnce(
+  String method,
+  String url,
+  Map<String, dynamic>? body,
+  Map<String, String>? headers,
+  Duration timeout,
+) async {
   final client = HttpClient()..connectionTimeout = timeout;
   try {
     final req = await client.openUrl(method, Uri.parse(url)).timeout(timeout);
     req.headers.set(HttpHeaders.acceptHeader, 'application/json');
-    req.headers.set(HttpHeaders.userAgentHeader, 'Netline/1.0');
+    req.headers.set(HttpHeaders.userAgentHeader, 'Netline/1.1');
     headers?.forEach((k, v) => req.headers.set(k, v));
     if (body != null) {
       req.headers.contentType = ContentType.json;
@@ -308,7 +350,9 @@ Future<HttpResult> _httpOnce(String method, String url,
     final resp = await req.close().timeout(timeout);
     final text = await resp.transform(utf8.decoder).join().timeout(timeout);
     final hdrs = <String, String>{};
-    resp.headers.forEach((k, values) => hdrs[k.toLowerCase()] = values.join(','));
+    resp.headers.forEach(
+      (k, values) => hdrs[k.toLowerCase()] = values.join(','),
+    );
     return HttpResult(resp.statusCode, text, hdrs);
   } finally {
     client.close(force: true);
@@ -316,17 +360,22 @@ Future<HttpResult> _httpOnce(String method, String url,
 }
 
 /// Plain-text GET (RSS feeds, WebDAV download).
-Future<HttpResult> httpText(String url,
-    {Map<String, String>? headers, Duration timeout = const Duration(seconds: 25)}) async {
+Future<HttpResult> httpText(
+  String url, {
+  Map<String, String>? headers,
+  Duration timeout = const Duration(seconds: 25),
+}) async {
   final client = HttpClient()..connectionTimeout = timeout;
   try {
     final req = await client.getUrl(Uri.parse(url)).timeout(timeout);
-    req.headers.set(HttpHeaders.userAgentHeader, 'Netline/1.0');
+    req.headers.set(HttpHeaders.userAgentHeader, 'Netline/1.1');
     headers?.forEach((k, v) => req.headers.set(k, v));
     final resp = await req.close().timeout(timeout);
     final text = await resp.transform(utf8.decoder).join().timeout(timeout);
     final hdrs = <String, String>{};
-    resp.headers.forEach((k, values) => hdrs[k.toLowerCase()] = values.join(','));
+    resp.headers.forEach(
+      (k, values) => hdrs[k.toLowerCase()] = values.join(','),
+    );
     return HttpResult(resp.statusCode, text, hdrs);
   } finally {
     client.close(force: true);
@@ -334,12 +383,15 @@ Future<HttpResult> httpText(String url,
 }
 
 /// Raw PUT (WebDAV upload of the encrypted package).
-Future<HttpResult> httpPutText(String url, String body,
-    {Map<String, String>? headers}) async {
+Future<HttpResult> httpPutText(
+  String url,
+  String body, {
+  Map<String, String>? headers,
+}) async {
   final client = HttpClient();
   try {
     final req = await client.putUrl(Uri.parse(url));
-    req.headers.set(HttpHeaders.userAgentHeader, 'Netline/1.0');
+    req.headers.set(HttpHeaders.userAgentHeader, 'Netline/1.1');
     headers?.forEach((k, v) => req.headers.set(k, v));
     req.write(body);
     final resp = await req.close();
@@ -371,10 +423,7 @@ class FeatureScaffold extends StatelessWidget {
     return Directionality(
       textDirection: state.rtl ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(tr(state, titleKey)),
-          actions: actions,
-        ),
+        appBar: AppBar(title: Text(tr(state, titleKey)), actions: actions),
         body: SafeArea(child: child),
         floatingActionButton: floatingAction,
       ),
@@ -476,7 +525,8 @@ class FeatureButton extends StatelessWidget {
             ),
             child: IconTheme(
               data: IconThemeData(
-                  color: filled ? scheme.onPrimary : scheme.onSurface),
+                color: filled ? scheme.onPrimary : scheme.onSurface,
+              ),
               child: content,
             ),
           ),
@@ -492,27 +542,34 @@ Future<void> copyText(BrowserState state, String text) async {
 }
 
 Widget emptyNote(BrowserState state, String key) => Padding(
-      padding: const EdgeInsets.all(24),
-      child: Center(
-        child: Text(tr(state, key),
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 15, height: 1.5)),
-      ),
-    );
+  padding: const EdgeInsets.all(24),
+  child: Center(
+    child: Text(
+      tr(state, key),
+      textAlign: TextAlign.center,
+      style: const TextStyle(fontSize: 15, height: 1.5),
+    ),
+  ),
+);
 
 Future<bool> confirmDialog(
-    BuildContext context, BrowserState state, String message) async {
+  BuildContext context,
+  BrowserState state,
+  String message,
+) async {
   final result = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
       content: Text(message),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(tr(state, 'cancel'))),
+          onPressed: () => Navigator.pop(ctx, false),
+          child: Text(tr(state, 'cancel')),
+        ),
         TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(tr(state, 'confirm'))),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: Text(tr(state, 'confirm')),
+        ),
       ],
     ),
   );

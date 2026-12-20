@@ -14,7 +14,10 @@ import org.mozilla.geckoview.Autocomplete
 import org.mozilla.geckoview.ContentBlocking
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoSession
+import com.ahmed.netline.v11.SitePermissions
 import org.mozilla.geckoview.MediaSession
+import org.mozilla.geckoview.PictureInPictureController
+import org.mozilla.geckoview.TranslationsController
 import org.mozilla.geckoview.SlowScriptResponse
 import org.mozilla.geckoview.WebRequestError
 import org.mozilla.geckoview.WebResponse
@@ -34,7 +37,9 @@ internal class TabDelegates(private val tab: TabState) :
     GeckoSession.PromptDelegate,
     GeckoSession.MediaDelegate,
     MediaSession.Delegate,
-    ContentBlocking.Delegate {
+    ContentBlocking.Delegate,
+    PictureInPictureController.SessionPictureInPicture.Delegate,
+    TranslationsController.SessionTranslation.Delegate {
 
     private fun emit(type: String, extra: Map<String, Any?> = emptyMap()) {
         EnginePlugin.emit(mapOf("type" to type, "tabId" to tab.id) + extra)
@@ -50,6 +55,8 @@ internal class TabDelegates(private val tab: TabState) :
         session.setMediaDelegate(this)
         session.setMediaSessionDelegate(this)
         session.setContentBlockingDelegate(this)
+        session.setPictureInPictureDelegate(this)
+        session.setTranslationsSessionDelegate(this)
     }
 
     // ---------- NavigationDelegate ----------
@@ -154,6 +161,20 @@ internal class TabDelegates(private val tab: TabState) :
         emit("progress", mapOf("value" to progress.coerceIn(0, 100)))
     }
 
+    override fun onSessionStateChange(
+        session: GeckoSession,
+        sessionState: GeckoSession.SessionState
+    ) {
+        if (tab.private) return
+        val now = System.currentTimeMillis()
+        if (now - tab.lastSessionStateEmitMs < 2000) return
+        tab.lastSessionStateEmitMs = now
+        val encoded = sessionState.toString() ?: return
+        if (encoded.length > 512 * 1024) return
+        tab.sessionState = encoded
+        emit("sessionState", mapOf("state" to encoded))
+    }
+
     override fun onSecurityChange(
         session: GeckoSession,
         securityInfo: GeckoSession.ProgressDelegate.SecurityInformation
@@ -177,6 +198,11 @@ internal class TabDelegates(private val tab: TabState) :
 
     override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) {
         emit("fullscreen", mapOf("on" to fullScreen))
+    }
+
+    override fun onWebAppManifest(session: GeckoSession, manifest: JSONObject) {
+        tab.webAppManifest = manifest.toString()
+        emit("webAppManifest", mapOf("manifest" to tab.webAppManifest))
     }
 
     override fun onCloseRequest(session: GeckoSession) {
@@ -288,6 +314,7 @@ internal class TabDelegates(private val tab: TabState) :
         mediaSession: MediaSession,
         metadata: MediaSession.Metadata
     ) {
+        tab.mediaTitle = metadata.title ?: ""
         emit(
             "mediaSession",
             mapOf(
@@ -298,15 +325,58 @@ internal class TabDelegates(private val tab: TabState) :
     }
 
     override fun onPlay(session: GeckoSession, mediaSession: MediaSession) {
-        emit("mediaSession", mapOf("playing" to true))
+        tab.mediaPlaying = true
+        emit("mediaSession", mapOf("playing" to true, "title" to tab.mediaTitle))
     }
 
     override fun onPause(session: GeckoSession, mediaSession: MediaSession) {
-        emit("mediaSession", mapOf("playing" to false))
+        tab.mediaPlaying = false
+        emit("mediaSession", mapOf("playing" to false, "title" to tab.mediaTitle))
     }
 
     override fun onDeactivated(session: GeckoSession, mediaSession: MediaSession) {
+        tab.mediaPlaying = false
         emit("mediaSession", mapOf("playing" to false, "deactivated" to true))
+    }
+
+    // ---------- Picture-in-picture / translations ----------
+
+    override fun onEnterPictureInPicture(session: GeckoSession, placementToken: String) {
+        EnginePlugin.onEnterPictureInPicture(tab, placementToken)
+    }
+
+    override fun onExitPictureInPicture(session: GeckoSession) {
+        EnginePlugin.onExitPictureInPicture(tab)
+    }
+
+    override fun onOfferTranslate(session: GeckoSession) {
+        emit("translationOffer")
+    }
+
+    override fun onExpectedTranslate(session: GeckoSession) {
+        emit("translationExpected")
+    }
+
+    override fun onTranslationStateChange(
+        session: GeckoSession,
+        translationState: TranslationsController.SessionTranslation.TranslationState?
+    ) {
+        val detected = translationState?.detectedLanguages
+        tab.translationFrom = detected?.docLangTag ?: tab.translationFrom
+        tab.translationError = translationState?.error ?: ""
+        emit(
+            "translationState",
+            mapOf(
+                "fromLanguage" to detected?.docLangTag,
+                "userLanguage" to detected?.userLangTag,
+                "supported" to (detected?.isDocLangTagSupported ?: false),
+                "error" to translationState?.error,
+                "engineReady" to (translationState?.isEngineReady ?: false),
+                "hasVisibleChange" to (translationState?.hasVisibleChange ?: false),
+                "requestedFrom" to translationState?.requestedTranslationPair?.fromLanguage,
+                "requestedTo" to translationState?.requestedTranslationPair?.toLanguage
+            )
+        )
     }
 
     override fun onFullscreen(
@@ -341,35 +411,63 @@ internal class TabDelegates(private val tab: TabState) :
     ): GeckoResult<Int> {
         val allow = GeckoSession.PermissionDelegate.ContentPermission.VALUE_ALLOW
         val deny = GeckoSession.PermissionDelegate.ContentPermission.VALUE_DENY
+        val context = EnginePlugin.appContextInternal()
+        val host = hostOf(perm.uri).ifBlank { hostOf(tab.url) }
         when (perm.permission) {
             GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_INAUDIBLE,
-            GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE,
+            GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE -> {
+                val allowed = context != null && host.isNotBlank() &&
+                    SitePermissions.autoplayAllowed(context, host)
+                return GeckoResult.fromValue(if (allowed) allow else deny)
+            }
             GeckoSession.PermissionDelegate.PERMISSION_PERSISTENT_STORAGE,
             GeckoSession.PermissionDelegate.PERMISSION_MEDIA_KEY_SYSTEM_ACCESS ->
                 return GeckoResult.fromValue(allow)
             GeckoSession.PermissionDelegate.PERMISSION_TRACKING ->
                 return GeckoResult.fromValue(deny)
         }
-        // Geolocation / notifications / XR / storage access / local network:
-        // ask the user with a native dialog.
+        val permissionName = when (perm.permission) {
+            GeckoSession.PermissionDelegate.PERMISSION_GEOLOCATION -> "geolocation"
+            GeckoSession.PermissionDelegate.PERMISSION_DESKTOP_NOTIFICATION -> "notifications"
+            GeckoSession.PermissionDelegate.PERMISSION_XR -> "xr"
+            GeckoSession.PermissionDelegate.PERMISSION_STORAGE_ACCESS -> "storageAccess"
+            GeckoSession.PermissionDelegate.PERMISSION_LOCAL_NETWORK_ACCESS,
+            GeckoSession.PermissionDelegate.PERMISSION_LOCAL_DEVICE_ACCESS -> "localNetwork"
+            else -> "content${perm.permission}"
+        }
+        if (context != null && host.isNotBlank()) {
+            SitePermissions.decision(context, host, permissionName)?.let { saved ->
+                return GeckoResult.fromValue(if (saved) allow else deny)
+            }
+        }
         val result = GeckoResult<Int>()
         val activity = EnginePlugin.currentActivity()
         if (activity == null) return GeckoResult.fromValue(deny)
-        val what = when (perm.permission) {
-            GeckoSession.PermissionDelegate.PERMISSION_GEOLOCATION -> "your location"
-            GeckoSession.PermissionDelegate.PERMISSION_DESKTOP_NOTIFICATION -> "notifications"
-            GeckoSession.PermissionDelegate.PERMISSION_XR -> "VR/AR devices"
-            GeckoSession.PermissionDelegate.PERMISSION_STORAGE_ACCESS -> "cross-site storage"
-            GeckoSession.PermissionDelegate.PERMISSION_LOCAL_NETWORK_ACCESS,
-            GeckoSession.PermissionDelegate.PERMISSION_LOCAL_DEVICE_ACCESS -> "your local network"
+        val what = when (permissionName) {
+            "geolocation" -> "your location"
+            "notifications" -> "notifications"
+            "xr" -> "VR/AR devices"
+            "storageAccess" -> "cross-site storage"
+            "localNetwork" -> "your local network"
             else -> "a device feature"
         }
         onMain {
             AlertDialog.Builder(activity)
-                .setTitle(hostOf(perm.uri).ifBlank { perm.uri ?: "" })
+                .setTitle(host.ifBlank { perm.uri ?: "" })
                 .setMessage("Allow this site to access $what?")
-                .setPositiveButton("Allow") { _, _ -> result.complete(allow) }
-                .setNegativeButton("Deny") { _, _ -> result.complete(deny) }
+                .setPositiveButton("Allow always") { _, _ ->
+                    if (context != null && host.isNotBlank()) {
+                        SitePermissions.setDecision(context, host, permissionName, "allow")
+                    }
+                    result.complete(allow)
+                }
+                .setNegativeButton("Deny always") { _, _ ->
+                    if (context != null && host.isNotBlank()) {
+                        SitePermissions.setDecision(context, host, permissionName, "deny")
+                    }
+                    result.complete(deny)
+                }
+                .setNeutralButton("Ask later") { _, _ -> result.complete(deny) }
                 .setOnCancelListener { result.complete(deny) }
                 .show()
         }
@@ -387,6 +485,39 @@ internal class TabDelegates(private val tab: TabState) :
         if (activity == null) {
             callback.reject()
             return
+        }
+        val context = EnginePlugin.appContextInternal()
+        val host = hostOf(uri).ifBlank { hostOf(tab.url) }
+        val requestedKinds = listOfNotNull(
+            if (!video.isNullOrEmpty()) "camera" else null,
+            if (!audio.isNullOrEmpty()) "microphone" else null
+        )
+        if (context != null && host.isNotBlank()) {
+            val decisions = requestedKinds.map {
+                SitePermissions.decision(context, host, it)
+            }
+            if (decisions.any { it == false }) {
+                callback.reject()
+                return
+            }
+            if (decisions.isNotEmpty() && decisions.all { it == true }) {
+                val androidPerms = listOfNotNull(
+                    if (!video.isNullOrEmpty()) Manifest.permission.CAMERA else null,
+                    if (!audio.isNullOrEmpty()) Manifest.permission.RECORD_AUDIO else null
+                ).filter {
+                    ContextCompat.checkSelfPermission(activity, it) !=
+                        PackageManager.PERMISSION_GRANTED
+                }
+                if (androidPerms.isEmpty()) {
+                    callback.grant(video?.firstOrNull(), audio?.firstOrNull())
+                } else {
+                    EnginePlugin.requestAndroidPermissions(androidPerms.toTypedArray()) { granted ->
+                        if (granted) callback.grant(video?.firstOrNull(), audio?.firstOrNull())
+                        else callback.reject()
+                    }
+                }
+                return
+            }
         }
         val needed = mutableListOf<String>()
         if (!video.isNullOrEmpty() &&
@@ -409,7 +540,12 @@ internal class TabDelegates(private val tab: TabState) :
             AlertDialog.Builder(activity)
                 .setTitle(hostOf(uri).ifBlank { uri })
                 .setMessage("Allow this site to use your $kinds?")
-                .setPositiveButton("Allow") { _, _ ->
+                .setPositiveButton("Allow always") { _, _ ->
+                    if (context != null && host.isNotBlank()) {
+                        requestedKinds.forEach {
+                            SitePermissions.setDecision(context, host, it, "allow")
+                        }
+                    }
                     if (needed.isEmpty()) {
                         grant()
                     } else {
@@ -418,7 +554,15 @@ internal class TabDelegates(private val tab: TabState) :
                         }
                     }
                 }
-                .setNegativeButton("Deny") { _, _ -> callback.reject() }
+                .setNegativeButton("Deny always") { _, _ ->
+                    if (context != null && host.isNotBlank()) {
+                        requestedKinds.forEach {
+                            SitePermissions.setDecision(context, host, it, "deny")
+                        }
+                    }
+                    callback.reject()
+                }
+                .setNeutralButton("Ask later") { _, _ -> callback.reject() }
                 .setOnCancelListener { callback.reject() }
                 .show()
         }

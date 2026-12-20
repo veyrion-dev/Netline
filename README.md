@@ -5,7 +5,7 @@
 <h1 align="center">Netline</h1>
 
 <p align="center">
-  A private Android browser on Mozilla's <b>GeckoView</b> engine — no Chromium, no WebView —
+  A private browser — Android on Mozilla's <b>GeckoView</b> engine — no Chromium, no WebView —
   with Brave-style ad &amp; tracker blocking built in and on from the first launch.
 </p>
 
@@ -66,17 +66,23 @@ Around that core:
 
 1. **Real Firefox add-ons** — install extensions from Mozilla Add-ons (AMO) or from an
    `.xpi` file; list, enable, disable, and remove them.
-2. **Reader mode + page translation** — clean article view and one-tap translation.
+2. **Reader mode + on-device page translation** — clean article view and Firefox
+   Translations (Bergamot) page translation; language models download once, then
+   translation works offline on the device.
 3. **News / RSS home** — a feed section on the home screen; add your own feeds.
-4. **Offline media playlist** — save media for offline listening with background playback
-   and notification controls (background *video* plays as audio only).
-5. **AI assistant** — summarize a page or ask questions about it, using free API keys
-   **you** enter yourself (e.g. Groq, Gemini, OpenRouter). Keys are encrypted on-device
-   and sent only to their own provider.
-6. **Encrypted sync** — end-to-end encrypted export/import, plus sync to **your own**
-   WebDAV endpoint. There is no Netline sync server.
+4. **Offline media playlist** — save media for offline playback with background video,
+   picture-in-picture, and notification / lock-screen controls as far as Android allows.
+5. **AI assistant** — summarize a page or ask questions about it. An optional keyless
+   Pollinations Classic mode is available with clear rate-limit disclosure, plus free API
+   keys **you** enter yourself (Groq, Gemini, OpenRouter, Cloudflare Workers AI,
+   SambaNova) with automatic failover when a provider's quota is exhausted. Keys are
+   encrypted on-device and sent only to their own provider.
+6. **Encrypted sync** — end-to-end encrypted export/import, guided setup for **your own**
+   WebDAV endpoint, and encrypted send/receive-tab payloads (pairing code, QR/copy, or a
+   WebDAV inbox file). There is no Netline account or sync server.
 7. **Encrypted password manager** — AES-GCM with an Android Keystore key, biometric
-   unlock, and in-browser autofill (not the system-wide AutofillService).
+   unlock, in-browser autofill, and a system-wide Android AutofillService whose datasets
+   require biometric/device-credential authentication before values are released.
 8. **Containers / profiles** — separate browsing identities isolated by Gecko context.
 9. **Per-site shred** — manual or automatic-on-tab-close data wiping (see Shield above).
 10. **Encrypted DNS + WebRTC protection** — DoH resolver choice and leak prevention.
@@ -92,6 +98,30 @@ pinned sites, a switchable private default search engine, set-as-default-browser
 device-language detection at first launch with correct LTR/RTL, and a Settings language
 option (Auto / Arabic / English) that applies immediately and persists.
 
+### New in v1.1.0
+
+- **Picture-in-picture video** while browsing or leaving the app, plus playlist PiP.
+- **QR scanner** for links, VPN config import, and encrypted tab payloads; **voice search**
+  through the device speech recognizer.
+- **Save page offline** as a PDF snapshot, **print / save PDF**, and a built-in PDF viewer;
+  **full-page screenshots** saved to Downloads.
+- **Import bookmarks and passwords** from Chrome/Firefox HTML, CSV, and JSON exports.
+  Passwords merge into the encrypted vault and are never shown in previews or logs.
+- **Split screen** with two live tabs and a draggable divider, optional **vertical side
+  tabs**, and **swipe gestures** (edge swipe switches tabs; swipe down on the address bar
+  reloads).
+- **Add site to home screen** as a pinned shortcut that opens in minimal app mode. This is
+  honestly a shortcut/app-mode, not a full Play-style PWA install, which Android +
+  GeckoView do not provide here.
+- **Per-site permissions manager** (camera, microphone, location, notifications, autoplay)
+  with saved allow/deny/ask decisions, and **autoplay blocking** adjustable per site.
+- **Downloadable media detection**: direct media files can be downloaded; HLS/DASH stream
+  manifests are labelled not directly downloadable. No DRM bypass.
+- **Data-saver mode**: lite defers media and lazy-loads/smaller-images; strict blocks
+  images, media, and fonts. Blocked/deferred counts and estimated saved bytes are shown.
+- **Font scaling and text reflow**, **sleeping inactive tabs**, and **session restore**
+  after a sudden close using Gecko session state where available.
+
 ### Disposable temp mail
 
 A built-in throwaway inbox powered by [mail.tm](https://mail.tm): one-tap address
@@ -105,7 +135,7 @@ and retries if the provider's own free rate limit is hit.
 A built-in tunnel client for servers **you** provide:
 
 - Import `vmess://`, `vless://`, `trojan://`, and `ss://` links by pasting or from a file
-  (QR import is not implemented yet), or enter a server fully by hand.
+  (including QR scan), or enter a server fully by hand.
 - Edit every field: address, port, UUID/password, transport (WebSocket / TCP / gRPC),
   path, Host, TLS, and the **SNI value, freely editable** as its own field, plus
   `allowInsecure` for servers whose certificate doesn't match the SNI you set.
@@ -135,7 +165,7 @@ Download `Netline-v<version>-arm64.apk` from
 - **arm64-v8a only** — the APK is built for 64-bit ARM phones, which covers essentially
   every Android phone sold in the last decade. There is no 32-bit or x86 build.
 - **Android 8.0 (API 26) or newer.**
-- **Size ≈ 124 MB.** That is the honest cost of the design: the complete Gecko engine
+- **Size ≈ 126 MB.** That is the honest cost of the design: the complete Gecko engine
   and the Xray core ship inside the app instead of borrowing the system WebView.
 
 ## Updates
@@ -144,8 +174,109 @@ Netline updates itself from GitHub Releases using **ApkDiffPatch delta patches**
 update-manifest URL is embedded in the app (you never paste a link), new versions are
 downloaded as a small patch against your installed APK, the reconstructed APK is verified
 byte-for-byte (hash, package, version, signing certificate), and any mismatch or failure
-falls back to downloading the full APK. The first release is a full APK; delta patches
-start with the next version.
+falls back to downloading the full APK. v1.1.0 ships with a delta patch from the published v1.0.0 APK; the full APK is always
+available as fallback.
+
+## Desktop (Linux / Windows / macOS)
+
+Netline also builds for desktop from the same Flutter code (`lib/desktop_main.dart`):
+top tabs with optional vertical side tabs, top toolbar/address bar, keyboard shortcuts
+(Ctrl+T/W/L/Tab/F/R, zoom, F11 fullscreen), mouse context menus, responsive window sizes,
+shield blocking, bookmarks/history, an encrypted password vault, and a V2Ray/Xray client
+(your own servers only, nothing bundled). There is **no iPhone/iOS version** and no Snap
+package. All desktop packages are GitHub Release assets only — nothing is published to
+AUR, Flathub, or any external repository.
+
+### Linux (x86_64) — WebKitGTK, not Chromium
+
+The Linux build embeds **WebKitGTK 4.1** in a custom GTK3 runner (Flutter has no Linux
+PlatformView, so the runner composes the Flutter view and the WebKit view with geometry
+sync). Shield blocking uses WebKit content filters / policy decisions with a bundled
+domain blocklist plus cosmetic rules — honestly weaker than Android's full EasyList
+engine, and Firefox extensions do not run on Linux.
+
+Install options, all from the [Releases](https://github.com/veyrion-dev/Netline/releases)
+page:
+
+- **Arch / CachyOS (primary):** `netline-1.1.0-1-x86_64.pkg.tar.zst` —
+  `sudo pacman -U netline-1.1.0-1-x86_64.pkg.tar.zst`, or build it yourself from the
+  official `packaging/arch/PKGBUILD` in this repo with `makepkg -si`. System
+  dependencies (webkit2gtk-4.1, gtk3, …) are declared in the package and installed by
+  pacman; you get a menu icon and clean uninstall.
+- **Debian/Ubuntu:** `netline_1.1.0-1_amd64.deb` — `sudo apt install ./netline_1.1.0-1_amd64.deb`.
+- **Fedora/RHEL:** `netline-1.1.0-1.x86_64.rpm` — `sudo dnf install ./netline-1.1.0-1.x86_64.rpm`.
+- **Flatpak bundle:** `netline-1.1.0-x86_64.flatpak` —
+  `flatpak install --user ./netline-1.1.0-x86_64.flatpak` (needs the GNOME runtime from
+  Flathub; the bundle itself is only on GitHub).
+- **AppImage (portable):** `Netline-linux-x86_64.AppImage` — `chmod +x` and run; no
+  installation, but WebKitGTK/GTK system libraries must already exist on the machine.
+- **Portable tarball:** `netline-1.1.0-linux-x86_64.tar.gz` — extract and run `./netline`.
+
+Difference: native packages (Arch/deb/rpm) integrate with your system (menu icon,
+dependencies, updates via your package manager); AppImage/tar.gz are portable and
+self-contained-ish but rely on system WebKitGTK/GTK libraries being present.
+
+**Temp mail on Linux/public builds needs your own provider key.** Unlike the personal
+Android build, the desktop build ships with **no embedded temp-mail API or shared
+account**: the feature stays disabled until you enter your own provider credentials in
+Settings (stored encrypted locally, with an Arabic/English guide to getting a key).
+This protects the free service from abuse once the build is public — a shared embedded
+key would be extracted and hammered until the provider shut it down for everyone.
+
+### Windows
+
+**Windows:** Netline for Windows uses WebView2 — which is Chromium (the
+Microsoft Edge engine). This is the one exception to Netline's
+no-Chromium rule, made openly: there is no maintained embeddable
+non-Chromium engine for Windows (Mozilla's GeckoView is Android-only and
+desktop Gecko embedding was discontinued), so the choice was WebView2 or
+no Windows version. Android uses GeckoView, Linux WebKitGTK, and macOS
+WKWebView. Requires the Microsoft Edge WebView2 Runtime (preinstalled on
+Windows 11 and most Windows 10). The installer is unsigned, so
+SmartScreen may warn on first run (More info → Run anyway).
+
+Windows assets are built by GitHub Actions (`build-windows.yml`): an Inno Setup
+installer `Netline-v<version>-windows-x64-setup.exe` and a portable
+`Netline-v<version>-windows-x64-portable.zip`.
+
+### macOS
+
+**macOS:** Netline for macOS uses WKWebView (Apple's WebKit, not
+Chromium). The build is unsigned and not notarized because signing and
+notarization require a paid Apple Developer Program membership
+($99/year). macOS Gatekeeper will therefore warn on first open: try to
+open the app once, then go to System Settings → Privacy & Security and
+click "Open Anyway" (on macOS Sonoma and earlier, right-click the app
+and choose Open). Only do this for builds downloaded from the official
+Netline release page.
+
+The macOS asset `Netline-v<version>-macos-unsigned.dmg` is built by GitHub Actions
+(`build-macos.yml`, unsigned). See `docs/desktop-windows-macos.md` for the full engine
+study, CI details, and honest limits.
+
+**ويندوز:** نسخة Netline لويندوز تستخدم WebView2 — وهو Chromium (محرك
+Microsoft Edge). هذا هو الاستثناء الوحيد من قاعدة Netline «بدون
+Chromium»، وهو معلن بوضوح: لا يوجد محرك غير Chromium قابل للتضمين
+ومُصان لويندوز (GeckoView من Mozilla خاص بأندرويد فقط، وتضمين Gecko
+لسطح المكتب توقف منذ سنوات)، فكان الخيار WebView2 أو لا نسخة ويندوز
+أصلًا. أندرويد يستخدم GeckoView، ولينكس WebKitGTK، وماك WKWebView.
+تتطلب النسخة وجود Microsoft Edge WebView2 Runtime (موجود مسبقًا في
+Windows 11 ومعظم أجهزة Windows 10). المثبّت غير موقّع، فقد يحذّر
+SmartScreen عند أول تشغيل (More info ← Run anyway).
+
+**ماك:** نسخة Netline لماك تستخدم WKWebView (محرك WebKit من Apple،
+وليس Chromium). البناء غير موقّع وغير موثّق (Notarized) لأن التوقيع
+والتوثيق يتطلبان عضوية مدفوعة في Apple Developer Program ‏(99 دولارًا
+سنويًا). لذلك سيحذّر Gatekeeper عند أول فتح: جرّب فتح التطبيق مرة، ثم
+اذهب إلى System Settings ← Privacy & Security واضغط «Open Anyway»
+(وعلى macOS Sonoma وما قبله: انقر بالزر الأيمن على التطبيق واختر
+Open). لا تفعل ذلك إلا مع نسخ حمّلتها من صفحة إصدارات Netline الرسمية.
+
+**لينكس:** حزمة Arch الأصلية هي الأساس لـCachyOS ‏(`pacman -U` أو `makepkg -si` من
+`packaging/arch/PKGBUILD`)، ومعها deb وrpm وFlatpak وAppImage وtar.gz محمول — كلها
+أصول على GitHub فقط، بلا Snap وبلا مستودعات خارجية. البريد المؤقت في نسخة لينكس
+معطّل حتى تدخل مفتاح مزوّدك بنفسك في الإعدادات، لحماية الخدمة من الإساءة عند
+النشر العام. لا توجد نسخة iPhone/iOS.
 
 ## Build from source
 
@@ -178,15 +309,21 @@ repository secrets exist; tag builds (`v*`) with signing publish a GitHub Releas
   strongly as current filter lists allow, and YouTube changes its delivery often.
 - **Some DRM-protected video services** and Chrome-optimized sites may not work, or may
   work differently, than in Chromium browsers.
-- **Playlist background video is audio-only**; the picture does not keep playing
-  off-screen.
-- **Password autofill works inside Netline**, not as a system-wide autofill service.
-- **VPN QR import is not implemented** — paste or file import instead. Device-wide VPN
-  mode is implemented but, like any tunnel, its real-world success depends on your
-  server and network; test it on your device.
+- **PiP and background video** depend on Android, the site player, and GeckoView's
+  experimental PiP API; some players may refuse PiP or pause when hidden.
+- **Offline pages are PDF snapshots**, not interactive MHTML copies of the live page.
+- **Home-screen site shortcuts are app-mode shortcuts**, not full PWA installs.
+- **On-device translation** needs a one-time model download per language direction and
+  must be verified on the device; it translates pages, not arbitrary typed text.
+- **Keyless AI is best-effort**: Pollinations Classic is free and rate-limited, may be
+  slow or stop, and must not receive sensitive data. User keys remain the reliable route.
+- **Sync has no ready-made Netline account** — guided WebDAV and encrypted payloads are
+  the real alternative; your WebDAV provider's quota and availability apply.
+- Device-wide VPN mode is implemented but, like any tunnel, its real-world success
+  depends on your server and network; test it on your device.
 - **Temp mail is receive-only** and depends on mail.tm's free service and rate limits.
 - **Sync has no Netline server** — your encrypted file or your WebDAV, by design.
-- The APK is large (~124 MB) because the engine ships inside it (see *Install*).
+- The APK is large (~126 MB) because the engine ships inside it (see *Install*).
 
 ## Licenses & attribution
 
@@ -197,6 +334,12 @@ repository secrets exist; tag builds (`v*`) with signing publish a GitHub Releas
 - **AndroidLibXrayLite** (the v2rayNG core library) — LGPL-3.0; the embedded
   **Xray-core** — MPL 2.0. See `docs/vpn.md` for provenance and the pinned artifact.
 - **ApkDiffPatch** (`libapkpatch.so`) — MIT.
+- **AndroidX CameraX** — Apache License 2.0.
+- **ZXing core** (QR decoding) — Apache License 2.0.
+- **Firefox Translations / Bergamot** models are downloaded by GeckoView from Mozilla's
+  model registry under their documented MPL-2.0 terms; no model is bundled in the APK.
+- **Pollinations Classic** keyless AI is an optional third-party service with its own
+  terms and rate limits; Netline sends page/question text only when you use it.
 - **Temp mail** is provided by [mail.tm](https://mail.tm); please respect their terms.
 - Fonts: Inter and IBM Plex Sans Arabic, under the SIL Open Font License.
 
@@ -221,9 +364,17 @@ repository secrets exist; tag builds (`v*`) with signing publish a GitHub Releas
 
 الخصوصية: لا إعلانات ولا تتبع ولا تحليلات في التطبيق نفسه، ومفاتيح AI وإعدادات الـVPN
 وكلمات المرور مشفّرة على الجهاز. التثبيت من صفحة Releases، نسخة **arm64** بس،
-أندرويد 8 أو أحدث، والحجم حوالي **124 ميجا** لأن المحرك كله جوه التطبيق.
+أندرويد 8 أو أحدث، والحجم حوالي **126 ميجا** لأن المحرك كله جوه التطبيق.
 التحديثات دلتا صغيرة (ApkDiffPatch) مع رجوع للـAPK الكامل عند أي فشل.
 
+في v1.1.0: صورة داخل صورة، مسح QR وبحث صوتي، حفظ صفحات أوفلاين PDF وعارض PDF،
+طباعة ولقطة صفحة كاملة، استيراد مفضلة وكلمات مرور، شاشة مقسومة وتبويبات عمودية
+وإيماءات، اختصار موقع للشاشة الرئيسية بوضع تطبيق، أذونات لكل موقع ومنع تشغيل
+تلقائي، ترجمة على الجهاز بعد تنزيل النموذج، تنزيل وسائط مباشرة، توفير بيانات،
+تكبير خط وإعادة تدفق، إرسال تبويب مشفّر، تنويم تبويبات، استعادة جلسة، فيديو خلفية
+مع تحكم إشعار/قفل، ملء تلقائي على مستوى النظام، ذكاء بلا مفتاح اختياري محدود
+المعدل مع تبديل تلقائي لمفاتيحك المجانية، ومزامنة WebDAV موجّهة بلا سيرفر من عندنا.
+
 حدود صريحة: منع إعلانات يوتيوب بلا ضمان 100%، بعض فيديوهات DRM قد لا تعمل،
-فيديو قائمة التشغيل في الخلفية صوت فقط، الملء التلقائي داخل المتصفح فقط،
-واستيراد QR للـVPN غير منفّذ بعد.
+الصفحات الأوفلاين نسخ PDF لا صفحات تفاعلية، اختصار الموقع ليس تثبيت PWA كاملًا،
+الترجمة تحتاج تنزيل نموذج مرة واحدة، والذكاء بلا مفتاح خدمة مجانية محدودة قد تتوقف.
