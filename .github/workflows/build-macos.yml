@@ -38,7 +38,8 @@ jobs:
           curl -fsSL -o assets/fonts/Tajawal-Regular.ttf https://github.com/google/fonts/raw/main/ofl/tajawal/Tajawal-Regular.ttf
           curl -fsSL -o assets/fonts/Tajawal-Medium.ttf https://github.com/google/fonts/raw/main/ofl/tajawal/Tajawal-Medium.ttf
           curl -fsSL -o assets/fonts/Tajawal-Bold.ttf https://github.com/google/fonts/raw/main/ofl/tajawal/Tajawal-Bold.ttf
-          base64 -d ci/binaries/wallpaper_default.jpg.b64 > assets/wallpaper_default.jpg
+          # BSD base64 on macOS has no GNU `-d file` form; decode via python3 (portable).
+          python3 -c "import base64,pathlib; pathlib.Path('assets/wallpaper_default.jpg').write_bytes(base64.b64decode(pathlib.Path('ci/binaries/wallpaper_default.jpg.b64').read_text()))"
           echo "95429fdb4fe3cea609123aea60e9e147668f059f6c0f0ed90231553245e3aa36  assets/wallpaper_default.jpg" | shasum -a 256 -c -
       - name: Generate macOS scaffolding if not committed
         run: |
