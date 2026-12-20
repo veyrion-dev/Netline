@@ -1,0 +1,83 @@
+name: Build APK
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+      - name: Signing keystore (only when secrets exist)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/netline-release.jks"
+            {
+              echo "storePassword=$KEYSTORE_PASSWORD"
+              echo "keyPassword=$KEY_PASSWORD"
+              echo "keyAlias=$KEY_ALIAS"
+              echo "storeFile=$RUNNER_TEMP/netline-release.jks"
+            } > android/keystore.properties
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+        id: signing
+      - name: Fetch binary dependencies (pinned, hash-verified)
+        run: |
+          mkdir -p android/app/libs android/app/src/main/assets/shield/lists assets/fonts
+          curl -fsSL -o android/app/libs/libv2ray.aar https://github.com/2dust/AndroidLibXrayLite/releases/download/v26.12.11/libv2ray.aar
+          echo "228e169a49c44a7f49474c8eff900201c035f2e1abe16088dfeeaee491544d20  android/app/libs/libv2ray.aar" | sha256sum -c -
+          curl -fsSL https://easylist-downloads.adblockplus.org/easylist.txt | gzip -9 > android/app/src/main/assets/shield/lists/easylist.txt.gz
+          curl -fsSL https://easylist-downloads.adblockplus.org/easyprivacy.txt | gzip -9 > android/app/src/main/assets/shield/lists/easyprivacy.txt.gz
+          curl -fsSL -o assets/fonts/Inter.ttf https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf
+          curl -fsSL -o assets/fonts/PlexArabic-Regular.ttf https://github.com/google/fonts/raw/main/ofl/ibmplexsansarabic/IBMPlexSansArabic-Regular.ttf
+          curl -fsSL -o assets/fonts/PlexArabic-SemiBold.ttf https://github.com/google/fonts/raw/main/ofl/ibmplexsansarabic/IBMPlexSansArabic-SemiBold.ttf
+          curl -fsSL -o assets/fonts/PlexArabic-Bold.ttf https://github.com/google/fonts/raw/main/ofl/ibmplexsansarabic/IBMPlexSansArabic-Bold.ttf
+          python3 -c "import base64,pathlib; [pathlib.Path('android/app/src/main/res', x.relative_to('ci/icons')).with_suffix('').write_bytes(base64.b64decode(x.read_text())) for x in pathlib.Path('ci/icons').rglob('*.png.b64')]"
+          mkdir -p assets android/gradle/wrapper android/app/src/main/jniLibs/arm64-v8a
+          base64 -d ci/binaries/wallpaper_default.jpg.b64 > assets/wallpaper_default.jpg
+          echo "95429fdb4fe3cea609123aea60e9e147668f059f6c0f0ed90231553245e3aa36  assets/wallpaper_default.jpg" | sha256sum -c -
+          base64 -d ci/binaries/gradle-wrapper.jar.b64 > android/gradle/wrapper/gradle-wrapper.jar
+          echo "16caeaf66d57a0d1d2087fef6a97efa62de8da69afa5b908f40db35afc4342da  android/gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
+          base64 -d ci/binaries/libapkpatch.so.b64 > android/app/src/main/jniLibs/arm64-v8a/libapkpatch.so
+          echo "0c495fcd06b9830368f9cdb51dcaf7ef57e8536d780946301591b8d36717308e  android/app/src/main/jniLibs/arm64-v8a/libapkpatch.so" | sha256sum -c -
+          chmod +x android/gradlew
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build apk --release
+      - name: Rename APK
+        run: |
+          VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
+          cp build/app/outputs/flutter-apk/app-release.apk "Netline-v${VERSION}-arm64.apk"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: netline-apk
+          path: Netline-v*-arm64.apk
+      - name: Publish GitHub Release (tag builds, signed only)
+        if: startsWith(github.ref, 'refs/tags/v') && steps.signing.outputs.signed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "Netline-v${VERSION}-arm64.apk" \
+            --title "Netline $GITHUB_REF_NAME" \
+            --notes "Netline $GITHUB_REF_NAME — arm64-v8a APK. GeckoView (Firefox engine), built-in ad/tracker blocking. See README for features and honest limits." \
+            || gh release upload "$GITHUB_REF_NAME" "Netline-v${VERSION}-arm64.apk" --clobber
