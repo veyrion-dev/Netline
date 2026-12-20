@@ -1,0 +1,94 @@
+# Netline macOS build — real browser on WKWebView, unsigned .dmg.
+#
+# Engine: WKWebView (Apple WebKit — not Chromium), implemented in
+# packaging/macos/NetlineEngine.swift behind the "netline/desktop_engine"
+# method channel (same contract as Linux WebKitGTK / Windows WebView2):
+# one WKWebView per tab with geometry sync, shield via WKContentRuleList,
+# proxy via WKWebsiteDataStore.proxyConfigurations (macOS 14+), downloads,
+# permissions denied by default, TLS-error events. packaging/macos/
+# inject.py splices it into the generated macos/ runner.
+#
+# Signing: no Apple Developer account is wired up, so the .app is unsigned
+# and NOT notarized. Gatekeeper will warn on first open; exact user wording
+# is in docs/desktop-windows-macos.md. Signing + notarization need a paid
+# Apple Developer Program membership ($99/year) — Ahmed's decision.
+#
+# Triggers: manual, or a v* tag (tag builds also upload to the GitHub
+# Release, like build-apk.yml). No iOS anything, anywhere.
+name: Build macOS (WKWebView, unsigned)
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+      - name: Fetch binary assets (same pinned sources as build-apk.yml)
+        run: |
+          mkdir -p assets/fonts
+          curl -fsSL -o assets/fonts/Inter.ttf "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf"
+          curl -fsSL -o assets/fonts/PlexArabic-Regular.ttf https://github.com/google/fonts/raw/main/ofl/ibmplexsansarabic/IBMPlexSansArabic-Regular.ttf
+          curl -fsSL -o assets/fonts/PlexArabic-SemiBold.ttf https://github.com/google/fonts/raw/main/ofl/ibmplexsansarabic/IBMPlexSansArabic-SemiBold.ttf
+          curl -fsSL -o assets/fonts/PlexArabic-Bold.ttf https://github.com/google/fonts/raw/main/ofl/ibmplexsansarabic/IBMPlexSansArabic-Bold.ttf
+          base64 -d ci/binaries/wallpaper_default.jpg.b64 > assets/wallpaper_default.jpg
+          echo "95429fdb4fe3cea609123aea60e9e147668f059f6c0f0ed90231553245e3aa36  assets/wallpaper_default.jpg" | shasum -a 256 -c -
+      - name: Generate macOS scaffolding if not committed
+        run: |
+          # macos/ is not committed yet. Generate it in a temp project and
+          # copy ONLY the macos/ folder, so lib/, pubspec.yaml and the
+          # Android/Linux runners are never touched by `flutter create`.
+          if [ ! -d macos ]; then
+            flutter create --platforms=macos --project-name netline --org com.ahmed "$RUNNER_TEMP/netline_scaffold"
+            cp -R "$RUNNER_TEMP/netline_scaffold/macos" macos
+          fi
+          # The generated Release entitlements enable the App Sandbox without
+          # outgoing network access; WKWebView needs network.client to load
+          # pages, and downloads/file access need user-selected read-write.
+          for f in macos/Runner/Release.entitlements macos/Runner/DebugProfile.entitlements; do
+            if [ -f "$f" ]; then
+              for key in com.apple.security.network.client com.apple.security.files.user-selected.read-write; do
+                /usr/libexec/PlistBuddy -c "Add :$key bool true" "$f" 2>/dev/null || \
+                /usr/libexec/PlistBuddy -c "Set :$key true" "$f"
+              done
+            fi
+          done
+      - name: Inject Netline WKWebView engine into the runner
+        run: python3 packaging/macos/inject.py
+      - run: flutter pub get
+      - name: Build macOS release (unsigned, desktop entrypoint)
+        env:
+          CODE_SIGNING_ALLOWED: 'NO'
+          CODE_SIGNING_REQUIRED: 'NO'
+        run: flutter build macos --release -t lib/desktop_main.dart
+      - name: Package unsigned .app into .dmg
+        run: |
+          VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          APP=$(find build/macos/Build/Products/Release -maxdepth 1 -name '*.app' | head -n 1)
+          if [ -z "$APP" ]; then echo "No .app produced"; exit 1; fi
+          echo "Built: $APP"
+          # Report the real signature state; never claim signed/notarized.
+          codesign -dv "$APP" 2>&1 || echo "codesign: unsigned (expected)"
+          bash packaging/macos/make-dmg.sh "$APP" "Netline-v${VERSION}-macos-unsigned.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: netline-macos-unsigned
+          if-no-files-found: error
+          path: Netline-v*-macos-unsigned.dmg
+      - name: Publish to GitHub Release (tag builds only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "Netline-v${VERSION}-macos-unsigned.dmg" \
+            --title "Netline $GITHUB_REF_NAME" \
+            --notes "Netline $GITHUB_REF_NAME — macOS .dmg (WKWebView/WebKit engine). Unsigned and not notarized: signing requires a paid Apple Developer Program membership, so Gatekeeper warns on first open (System Settings > Privacy & Security > Open Anyway). See README for honest limits." \
+            || gh release upload "$GITHUB_REF_NAME" "Netline-v${VERSION}-macos-unsigned.dmg" --clobber

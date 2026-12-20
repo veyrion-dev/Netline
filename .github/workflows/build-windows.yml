@@ -1,0 +1,113 @@
+# Netline Windows build — real browser on WebView2, honestly disclosed.
+#
+# ENGINE DISCLOSURE: WebView2 IS Chromium (the Microsoft Edge engine).
+# Ahmed's no-Chromium rule is relaxed on Windows only, by his decision,
+# because no maintained embeddable non-Chromium engine exists for Windows
+# (GeckoView is Android-only, XULRunner/desktop Gecko embedding is dead,
+# the WebKit Windows port has no embeddable SDK). Android stays GeckoView,
+# Linux WebKitGTK, macOS WKWebView. See docs/desktop-windows-macos.md.
+#
+# Implementation: packaging/windows/netline_engine_win.cpp implements the
+# "netline/desktop_engine" method channel (same contract as Linux/macOS)
+# with one WebView2 controller per tab, shield domain blocking via
+# WebResourceRequested, proxy via environment browser arguments, downloads,
+# permissions denied by default, TLS-error events. packaging/windows/
+# inject.py splices it into the generated windows/ runner; the pinned
+# Microsoft.Web.WebView2 NuGet SDK is staged below. The Evergreen WebView2
+# Runtime must exist on the user's machine (preinstalled on Windows 11 and
+# most Windows 10).
+#
+# Triggers: manual, or a v* tag (tag builds also upload to the GitHub
+# Release, like build-apk.yml). No iOS anything, anywhere.
+name: Build Windows (WebView2)
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+      - name: Fetch binary assets (same pinned sources as build-apk.yml)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force assets/fonts | Out-Null
+          curl.exe -fsSL -o assets/fonts/Inter.ttf "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf"
+          curl.exe -fsSL -o assets/fonts/PlexArabic-Regular.ttf https://github.com/google/fonts/raw/main/ofl/ibmplexsansarabic/IBMPlexSansArabic-Regular.ttf
+          curl.exe -fsSL -o assets/fonts/PlexArabic-SemiBold.ttf https://github.com/google/fonts/raw/main/ofl/ibmplexsansarabic/IBMPlexSansArabic-SemiBold.ttf
+          curl.exe -fsSL -o assets/fonts/PlexArabic-Bold.ttf https://github.com/google/fonts/raw/main/ofl/ibmplexsansarabic/IBMPlexSansArabic-Bold.ttf
+          $b64 = Get-Content ci/binaries/wallpaper_default.jpg.b64 -Raw
+          [IO.File]::WriteAllBytes("assets/wallpaper_default.jpg", [Convert]::FromBase64String($b64))
+          $hash = (Get-FileHash assets/wallpaper_default.jpg -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne "95429fdb4fe3cea609123aea60e9e147668f059f6c0f0ed90231553245e3aa36") { throw "wallpaper hash mismatch: $hash" }
+      - name: Generate Windows scaffolding if not committed
+        shell: pwsh
+        run: |
+          # windows/ is not committed yet. Generate it in a temp project and
+          # copy ONLY the windows/ folder, so lib/, pubspec.yaml and the
+          # Android/Linux runners are never touched by `flutter create`.
+          if (-not (Test-Path windows)) {
+            $tmp = Join-Path $env:RUNNER_TEMP "netline_scaffold"
+            flutter create --platforms=windows --project-name netline --org com.ahmed $tmp
+            Copy-Item -Recurse (Join-Path $tmp "windows") windows
+          }
+      - name: Stage pinned WebView2 SDK (NuGet)
+        shell: pwsh
+        run: |
+          $ver = "1.0.2592.51"
+          curl.exe -fsSL -o "$env:RUNNER_TEMP\webview2.nupkg" "https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/$ver"
+          Expand-Archive "$env:RUNNER_TEMP\webview2.nupkg" -DestinationPath "$env:RUNNER_TEMP\webview2_pkg" -Force
+          New-Item -ItemType Directory -Force build/webview2_sdk/include, build/webview2_sdk/lib | Out-Null
+          Copy-Item "$env:RUNNER_TEMP\webview2_pkg\build\native\include\*" build/webview2_sdk/include/
+          Copy-Item "$env:RUNNER_TEMP\webview2_pkg\build\native\x64\WebView2LoaderStatic.lib" build/webview2_sdk/lib/
+          if (-not (Test-Path build/webview2_sdk/include/WebView2.h)) { throw "WebView2.h missing after SDK staging" }
+      - name: Inject Netline WebView2 engine into the runner
+        run: python packaging/windows/inject.py
+      - run: flutter pub get
+      - name: Build Windows release (desktop entrypoint)
+        run: flutter build windows --release -t lib/desktop_main.dart
+      - name: Stage portable zip + installer inputs
+        shell: pwsh
+        run: |
+          $version = ((Select-String -Path pubspec.yaml -Pattern '^version:\s*(\S+)').Matches[0].Groups[1].Value -split '\+')[0]
+          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $release = "build/windows/x64/runner/Release"
+          if (-not (Test-Path "$release/netline.exe")) { throw "netline.exe not found in $release" }
+          Copy-Item packaging/windows/README-WINDOWS.txt $release/
+          Compress-Archive -Path "$release/*" -DestinationPath "Netline-v$version-windows-x64-portable.zip"
+      - name: Build Inno Setup installer
+        shell: pwsh
+        run: |
+          # GitHub-hosted Windows runners ship Inno Setup 6 with iscc on PATH
+          # (https://flet.dev/docs/publish/windows/). Fall back to Chocolatey.
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+          if (-not $iscc) {
+            choco install innosetup --no-progress -y
+            $env:Path += ";C:\Program Files (x86)\Inno Setup 6"
+          }
+          iscc "/DMyAppVersion=$env:VERSION" packaging/windows/netline.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: netline-windows
+          if-no-files-found: error
+          path: |
+            Netline-v*-windows-x64-setup.exe
+            Netline-v*-windows-x64-portable.zip
+      - name: Publish to GitHub Release (tag builds only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$env:GITHUB_REF_NAME" "Netline-v$env:VERSION-windows-x64-setup.exe" "Netline-v$env:VERSION-windows-x64-portable.zip" `
+            --title "Netline $env:GITHUB_REF_NAME" `
+            --notes "Netline $env:GITHUB_REF_NAME — Windows x64 installer + portable zip. Windows engine is WebView2 (Chromium-based Microsoft Edge engine), disclosed: no maintained non-Chromium embeddable engine exists for Windows. Android uses GeckoView, Linux WebKitGTK, macOS WKWebView. See README for honest limits." `
+            ; if ($LASTEXITCODE -ne 0) { gh release upload "$env:GITHUB_REF_NAME" "Netline-v$env:VERSION-windows-x64-setup.exe" "Netline-v$env:VERSION-windows-x64-portable.zip" --clobber }

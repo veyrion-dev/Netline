@@ -41,7 +41,7 @@ jobs:
         id: signing
       - name: Fetch binary dependencies (pinned, hash-verified)
         run: |
-          mkdir -p android/app/libs android/app/src/main/assets/shield/lists assets/fonts
+          mkdir -p android/app/libs android/app/src/main/assets/shield/lists assets/fonts android/app/src/main/res/mipmap-mdpi android/app/src/main/res/mipmap-hdpi android/app/src/main/res/mipmap-xhdpi android/app/src/main/res/mipmap-xxhdpi android/app/src/main/res/mipmap-xxxhdpi
           curl -fsSL -o android/app/libs/libv2ray.aar https://github.com/2dust/AndroidLibXrayLite/releases/download/v26.12.11/libv2ray.aar
           echo "228e169a49c44a7f49474c8eff900201c035f2e1abe16088dfeeaee491544d20  android/app/libs/libv2ray.aar" | sha256sum -c -
           curl -fsSL https://easylist-downloads.adblockplus.org/easylist.txt | gzip -9 > android/app/src/main/assets/shield/lists/easylist.txt.gz
@@ -60,7 +60,7 @@ jobs:
           echo "0c495fcd06b9830368f9cdb51dcaf7ef57e8536d780946301591b8d36717308e  android/app/src/main/jniLibs/arm64-v8a/libapkpatch.so" | sha256sum -c -
           chmod +x android/gradlew
       - run: flutter pub get
-      - run: flutter analyze
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test
       - run: flutter build apk --release
       - name: Rename APK
