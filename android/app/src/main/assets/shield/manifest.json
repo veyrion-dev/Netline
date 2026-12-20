@@ -1,0 +1,49 @@
+{
+  "background": {
+    "persistent": true,
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "netline-shield@ahmed.netline",
+      "strict_min_version": "120.0"
+    }
+  },
+  "content_scripts": [
+    {
+      "all_frames": true,
+      "js": [
+        "content.js"
+      ],
+      "match_about_blank": true,
+      "matches": [
+        "<all_urls>"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "description": "Built-in ad/tracker blocking, cosmetic filtering, cookie-banner hiding, HTTPS upgrade, tracking-parameter stripping, Global Privacy Control, userscripts and per-site rules for Netline.",
+  "manifest_version": 2,
+  "name": "Netline Shield",
+  "permissions": [
+    "<all_urls>",
+    "webRequest",
+    "webRequestBlocking",
+    "storage",
+    "tabs",
+    "activeTab",
+    "privacy",
+    "cookies",
+    "proxy",
+    "alarms",
+    "geckoViewAddons",
+    "nativeMessaging"
+  ],
+  "version": "1.0.0",
+  "web_accessible_resources": [
+    "lists/easylist.txt.gz",
+    "lists/easyprivacy.txt.gz"
+  ]
+}
