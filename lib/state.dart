@@ -8,6 +8,7 @@ import 'engine.dart';
 import 'features/passwords_screen.dart';
 import 'features/v11_logic.dart';
 import 'i18n.dart';
+import 'search_engines.dart';
 import 'store.dart';
 import 'theme.dart';
 
@@ -168,7 +169,7 @@ class BrowserState extends ChangeNotifier with WidgetsBindingObserver {
   /// host -> {enabled, aggressive, cookies, scripts, dark, desktop}
   Map<String, Map<String, bool>> siteRules = {};
 
-  String searchEngine = 'brave'; // brave | duckduckgo
+  String searchEngine = kDefaultSearchEngine; // see search_engines.dart
   String? homeWallpaperPath; // device image; null = built-in wallpaper
   String wallpaperMode = 'fixed'; // fixed | autoLaunch | daily
   int wallpaperIndex = 0; // built-in palette 0..5
@@ -263,7 +264,8 @@ class BrowserState extends ChangeNotifier with WidgetsBindingObserver {
   void _restore() {
     langSetting = store.getString('langSetting') ?? 'auto';
     lang = _resolveLang(langSetting);
-    searchEngine = store.getString('searchEngine') ?? 'brave';
+    searchEngine =
+        searchEngineById(store.getString('searchEngine') ?? '').id;
     homeWallpaperPath = store.getString('homeWallpaper');
     wallpaperMode = store.getString('wallpaperMode') ?? 'fixed';
     wallpaperIndex = store.getInt('wallpaperIndex') ?? 0;
@@ -496,7 +498,7 @@ class BrowserState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> setSearchEngine(String engineName) async {
-    searchEngine = engineName;
+    searchEngine = searchEngineById(engineName).id;
     notifyListeners();
     await saveAll();
   }
@@ -1050,12 +1052,8 @@ class BrowserState extends ChangeNotifier with WidgetsBindingObserver {
   int blockedFor(String host) => blockedByHost[host] ?? 0;
 
   // ------------------------------------------------------------ URL smarts
-  String searchUrl(String query) {
-    final q = Uri.encodeQueryComponent(query);
-    return searchEngine == 'duckduckgo'
-        ? 'https://duckduckgo.com/?q=$q'
-        : 'https://search.brave.com/search?q=$q';
-  }
+  String searchUrl(String query) =>
+      searchEngineById(searchEngine).searchUrl(query);
 
   /// Turns address-bar input into a URL: explicit scheme, host-like input,
   /// localhost/IP, otherwise a search on the chosen engine.

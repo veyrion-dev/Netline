@@ -19,12 +19,22 @@ import 'features/v11_logic.dart';
 import 'features/v11_screens.dart';
 import 'features/userscripts_screen.dart';
 import 'features/vpn_screen.dart';
+import 'search_engines.dart';
 import 'state.dart';
 import 'theme.dart';
 
 const String kUpdateManifestUrl =
     'https://github.com/veyrion-dev/Netline/releases/latest/download/update.json';
-const String kAppVersion = '1.1.0';
+const String kAppVersion = '1.1.2';
+
+/// Badge colour per search engine (home bar + engine picker).
+Color _engineColor(String id) => switch (id) {
+      'duckduckgo' => NLColors.redLight,
+      'google' => const Color(0xFF4285F4),
+      'bing' => const Color(0xFF008373),
+      'startpage' => NLColors.indigo,
+      _ => NLColors.orange, // Brave
+    };
 
 String _v11(BrowserState state, String en, String ar) =>
     state.lang == 'ar' ? ar : en;
@@ -567,7 +577,7 @@ class HomeScreen extends StatelessWidget {
 
   /// Wide top search/address bar: Netline shield, engine badge, hint text.
   Widget _topSearchBar(BuildContext context) {
-    final isBrave = state.searchEngine != 'duckduckgo';
+    final engine = searchEngineById(state.searchEngine);
     return GlassSurface(
       radius: 26,
       tintAlpha: GlassBlurScope.of(context) ? 0.78 : 0.97,
@@ -605,7 +615,7 @@ class HomeScreen extends StatelessWidget {
               style: const TextStyle(fontSize: 17),
             ),
           ),
-          // Search-engine badge — tap to switch Brave / DuckDuckGo.
+          // Search-engine badge — tap to switch search engine.
           Pressable(
             onTap: () => _engineSheet(context),
             child: Container(
@@ -614,11 +624,11 @@ class HomeScreen extends StatelessWidget {
               margin: const EdgeInsetsDirectional.only(end: 6),
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: isBrave ? NLColors.orange : NLColors.redLight,
+                color: _engineColor(engine.id),
                 shape: BoxShape.circle,
               ),
               child: Text(
-                isBrave ? 'B' : 'D',
+                engine.badge,
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 17,
@@ -683,22 +693,19 @@ class HomeScreen extends StatelessWidget {
             style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 12),
-          for (final (value, label) in const [
-            ('brave', 'Brave Search'),
-            ('duckduckgo', 'DuckDuckGo'),
-          ])
+          for (final engine in kSearchEngines)
             SettingRow(
-              title: label,
+              title: engine.label,
               icon: CupertinoIcons.search,
-              iconColor: value == 'brave' ? NLColors.orange : NLColors.redLight,
-              trailing: state.searchEngine == value
+              iconColor: _engineColor(engine.id),
+              trailing: state.searchEngine == engine.id
                   ? Icon(
                       CupertinoIcons.checkmark,
                       color: NLColors.accent(sheet),
                     )
                   : null,
               onTap: () {
-                unawaited(state.setSearchEngine(value));
+                unawaited(state.setSearchEngine(engine.id));
                 Navigator.of(sheet).pop();
               },
             ),
@@ -3590,14 +3597,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   title: state.t('searchEngine'),
                   icon: CupertinoIcons.search,
                   iconColor: NLColors.orange,
-                  subtitle: state.searchEngine == 'duckduckgo'
-                      ? 'DuckDuckGo'
-                      : 'Brave Search',
+                  subtitle: searchEngineById(state.searchEngine).label,
                   onTap: () => _choiceSheet(
                     title: state.t('searchEngine'),
-                    options: const [
-                      ('brave', 'Brave Search'),
-                      ('duckduckgo', 'DuckDuckGo'),
+                    options: [
+                      for (final e in kSearchEngines) (e.id, e.label),
                     ],
                     current: state.searchEngine,
                     onPick: (v) => unawaited(state.setSearchEngine(v)),

@@ -93,7 +93,9 @@ Around that core:
 15. **Home privacy statistics** — blocked count, estimated data saved, estimated time saved.
 
 Plus the everyday browser core: tabs with truly isolated private mode, bookmarks, history,
-pinned sites, a switchable private default search engine, set-as-default-browser support,
+pinned sites, a switchable search engine (Brave Search by default, plus DuckDuckGo,
+Google, Bing, and Startpage — pick in Settings or from the badge in the home search
+bar; your choice is saved), set-as-default-browser support,
 device-language detection at first launch with correct LTR/RTL, and a Settings language
 option (Auto / Arabic / English) that applies immediately and persists.
 
